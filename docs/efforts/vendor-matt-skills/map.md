@@ -45,7 +45,7 @@ Engineering, in this plugin. Sessions read ADR 0002, ADR 0024, `plugins/forge-sd
 
 - Destination settled by grilling on 2026-12-02, three rounds, 25 questions, every recommendation accepted:
   - Problem: a second plugin forge does not control, two ways in, and silent upstream change. Destination: `intent.md` through the normal loop (risk high).
-  - Matt's skills stay unmodified, byte-identical to a pinned release; whole folders, MIT notice in `ATTRIBUTION.md`.
+  - Matt's skills stay unmodified, byte-identical to a pinned release; whole folders, MIT notice in `ATTRIBUTION.md` (overturned at Gate 1: see Owning and tuning the bundled skills).
   - Wrapped skills under `upstream/<name>/`, read by file, never commands; the hidden-commands module, its hooks and tests go, ADR 0024 superseded.
   - Shipped skills as `forge-sdlc:<name>`: the five slot defaults plus `research`, `diagnosing-bugs`, `writing-for-agents`; the lock is the set.
   - `setup-matt-pocock-skills` and `handoff` wrapped; `/forge-sdlc:init` does setup's job; the band reads `handoff` from the bundled file instead of its copy; `triage` not bundled.
