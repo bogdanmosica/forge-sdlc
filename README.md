@@ -103,7 +103,7 @@ workflow:
 
 `gates.<key>` beats `policy` for its gate; `gates.spec: policy` is what `spec: only-on-open` was. The stops `open`, `flagged` and `risk-high` hold under every setting, and Gate 4 is always the code owner's (`gates.pr` is a reported problem). A gate attended from forge.yaml stops with `stop: attended`, and `/forge-sdlc:status` says which key set it. `node plugins/forge-sdlc/bin/workflow.mjs --gate <key> --project <host>` prints a gate's mode, the setting it came from and its stops; with no flag, the whole resolved loop and its problems as JSON. forge.md's `## Gates` is still read through 0.9.x, a band line per bullet naming the key to move it to, and removed with `## Routing` and `## Policy skills` in 0.10.0 ([ADR 0026](docs/adr/0026-the-loop-declared-tuned-per-gate.md)).
 
-Build is unattended: each slice is built test-first in its own worktree, verified (`.forge/verify/<slug>-<nn>.json`), reviewed on three axes (Standards, Spec, Bugs and security), and merged `--no-ff` into `feat/<slug>` only when clean. Two fix rounds at most, then the slice is red: it stays local and is listed in the PR. Only `feat/<slug>` is ever pushed.
+Build is unattended: each slice is built test-first in its own worktree, verified (`.forge/verify/<slug>-<nn>.json`), reviewed on three axes (Standards, Spec, Bugs and security), and merged `--no-ff` into `feat/<slug>` only when clean. Two fix rounds at most, then the slice is red: it stays local and is listed in the PR. Only `feat/<slug>` is pushed for an effort, and a slice branch never is, under any name; work outside an effort pushes its own `chore/*` or `fix/*` branch ([ADR 0028](docs/adr/0028-chore-and-fix-branches-pushed-outside-an-effort.md)).
 
 Every agent the loop starts is a named member, its name drawn from the crew theme `init` asks for. A lead launched with agent teams enabled is what makes the names visible: each member opens as a named teammate, listed in `/boards`' Crew tab, and closes once its work is settled. A plain lead runs the same calls as subagents, and the names show only in the Gate 4 report.
 
@@ -114,7 +114,7 @@ Reminders for the agent, not a sandbox: the git host's branch protection stays t
 | Hook | Enforces | Active when |
 | --- | --- | --- |
 | protected-branch | no edit (Edit, Write, NotebookEdit) and no `git commit` on the default branch or `forge.md`'s protected globs | always; before `init`, on the default branch when git can tell it |
-| slice-push | `git push` publishes only `feat/<slug>`; `--all`, `--mirror` and every other branch are refused | after `init`; before it, only `slice/*` pushes are refused |
+| slice-push | `git push` publishes only `feat/<slug>`, or a `chore/*` or `fix/*` branch outside an effort; a slice branch under any name (`slice/x-01:chore/x`), `--all`, `--mirror` and every other branch are refused | after `init`; before it, only `slice/*` pushes are refused |
 | spec-frozen | no edit to an effort's `intent.md`, `spec.md`, `plan.md` | from the effort's `build` stage on |
 | test-frozen | no edit to a file matching `forge.md`'s test globs | while the edited file's checkout is in fix mode (the slice's mode in its worktree, the effort's on `feat/<slug>`) |
 | secrets-in-diff | no `git commit` that would add a credential shape or a `.env*` file: what is staged plus what the same command stages first (`git add … &&`, `commit -a`, `commit <path>`), simulated in a throwaway index; the reason names path and pattern, never the value | always |
