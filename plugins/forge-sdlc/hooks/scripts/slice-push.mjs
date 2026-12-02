@@ -92,42 +92,68 @@ function isTag(dir, ref) {
   return verify(`refs/tags/${ref}`) && !verify(`refs/heads/${ref}`);
 }
 
-/** The refs a push writes on origin: a refspec's destination, else its source; HEAD and @ are the checked-out branch. */
+/** A refspec side as a branch name: HEAD and @ are the checked-out branch. */
+const branchOf = (push, ref) => (['HEAD', '@'].includes(ref) ? currentBranch(push.dir) : ref);
+
+/** What a push writes on origin, `{ source, destination }` per refspec: a bare push and a one-sided refspec write a branch onto its own name. */
 function publishedRefs(push) {
-  if (push.refspecs.length === 0) return [currentBranch(push.dir)];
+  if (push.refspecs.length === 0) {
+    const branch = currentBranch(push.dir);
+    return [{ source: branch, destination: branch }];
+  }
   const refs = [];
   for (const refspec of push.refspecs) {
     const [source, target] = refspec.replace(/^\+/, '').split(':');
     if (source === '' && target !== undefined) continue; // `:ref` deletes
-    const destination = target || source;
-    refs.push(['HEAD', '@'].includes(destination) ? currentBranch(push.dir) : destination);
+    refs.push({ source: branchOf(push, source), destination: branchOf(push, target || source) });
   }
   return refs;
 }
 
-/** The ref the push would publish against the rules, or undefined when it publishes none. */
+/**
+ * What the push would publish against the rules, or undefined when it publishes none: `{ ref }`, the
+ * offending ref on origin (`--all` for every branch), with `source` when that ref is a chore/ or fix/
+ * name receiving a slice branch (ADR 0028: slice content stays local under any name).
+ */
 export function offendingRef(push, rules) {
   if (push.deletes) return undefined;
-  const pushable = (ref) => [rules.effort, ...rules.outside].some((glob) => matchesGlob(ref, glob));
+  const outside = (ref) => rules.outside.some((glob) => matchesGlob(ref, glob));
+  const pushable = (ref) => matchesGlob(ref, rules.effort) || outside(ref);
   const offends = (ref) => (rules.configured ? !pushable(ref) : matchesGlob(ref, rules.slice));
-  if (push.all) return rules.configured ? '--all' : localBranches(push.dir, rules.slice)[0];
-  return publishedRefs(push)
-    .filter((ref) => ref && !isTag(push.dir, ref)) // a detached HEAD or a non-repo publishes nothing git would accept
-    .map(shortName)
-    .find(offends);
+  if (push.all) {
+    const ref = rules.configured ? '--all' : localBranches(push.dir, rules.slice)[0];
+    return ref ? { ref } : undefined;
+  }
+  for (const { source, destination } of publishedRefs(push)) {
+    if (!destination || isTag(push.dir, destination)) continue; // a detached HEAD or a non-repo publishes nothing git would accept
+    const ref = shortName(destination);
+    if (offends(ref)) return { ref };
+    const from = source && shortName(source);
+    if (rules.configured && outside(ref) && from && matchesGlob(from, rules.slice)) return { ref, source: from };
+  }
+  return undefined;
 }
 
 export function slicePushCheck(payload, { config }) {
   if (payload.tool_name !== 'Bash') return allow();
   for (const push of pushesOf(payload.tool_input?.command, cwdOf(payload))) {
     const rules = branchRules(config, push.dir);
-    const hit = offendingRef(push, rules);
-    if (!hit) continue;
+    const offence = offendingRef(push, rules);
+    if (!offence) continue;
+    const { ref: hit, source } = offence;
     const effort = rules.effort.replace('*', '<slug>');
+    if (source) {
+      return deny(
+        `Ref ${hit} would receive the slice branch ${source}. Slice branches stay local under any name ` +
+          `(docs/agents/forge.md, Branches); the merger merges them into the effort branch ${effort}. Push the effort ` +
+          'branch instead, or a chore/ or fix/ branch of its own for work outside an effort.',
+      );
+    }
     if (hit === '--all') {
       return deny(
-        `A push of every branch is refused: only the effort branch ${effort} is pushed (docs/agents/forge.md, Branches). ` +
-          'Slice branches stay local; the merger merges them into the effort branch. Push the effort branch by name.',
+        `A push of every branch is refused: only the effort branch ${effort} is pushed, besides ${rules.outside.join(' and ')} ` +
+          'branches outside an effort (docs/agents/forge.md, Branches). Slice branches stay local; the merger merges them into ' +
+          'the effort branch. Push the effort branch by name, or a chore/ or fix/ branch of its own for work outside an effort.',
       );
     }
     return deny(

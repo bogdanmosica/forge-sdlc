@@ -55,6 +55,36 @@ test('the destination decides: slice content pushed onto the effort ref passes, 
   assert.equal(decisionOf(push(dir, 'git push origin feat/x:refs/heads/slice/x-01')), 'deny');
 });
 
+test('slice content stays local under a chore/ or fix/ name: a slice source onto chore/* or fix/* is denied', () => {
+  const { dir } = host({ branch: 'feat/x', branches: ['slice/x-01'] });
+  for (const command of [
+    'git push origin slice/x-01:chore/x',
+    'git push origin slice/x-01:fix/x',
+    'git push -f origin +slice/x-01:refs/heads/chore/x',
+    'git push origin refs/heads/slice/x-01:fix/x',
+  ]) {
+    const r = push(dir, command);
+    assert.equal(decisionOf(r), 'deny', command);
+    assert.match(reasonOf(r), /slice\/x-01/, command);
+    assert.match(reasonOf(r), /Slice branches stay local/, command);
+  }
+  assert.deepEqual(push(dir, 'git push origin chore/x:chore/x').decision, {});
+});
+
+test('HEAD or @ on a slice checkout is the slice branch: pushing it onto chore/* or fix/* is denied', () => {
+  const { dir } = host({ branch: 'slice/x-01' });
+  for (const command of ['git push origin HEAD:chore/x', 'git push -u origin @:fix/x']) {
+    const r = push(dir, command);
+    assert.equal(decisionOf(r), 'deny', command);
+    assert.match(reasonOf(r), /slice branch slice\/x-01/, command);
+  }
+});
+
+test('the --all deny reason names the chore/ and fix/ way out', () => {
+  const { dir } = host({ branch: 'feat/x' });
+  assert.match(reasonOf(push(dir, 'git push --all')), /or a chore\/ or fix\/ branch of its own for work outside an effort/);
+});
+
 test('--all and --mirror are denied on an initialised host', () => {
   const { dir } = host({ branch: 'feat/x' });
   for (const command of ['git push --all', 'git push --mirror origin', 'git push origin --branches']) {
