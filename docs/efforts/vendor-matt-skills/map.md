@@ -35,7 +35,6 @@ The owner of a host installing forge-sdlc, who gets one plugin and one way in. T
 ### Open questions
 
 - Does the plugin loader, and `claude plugin validate --strict`, accept a non-skill folder `upstream/` in the plugin (ticket: A non-skill folder in the plugin).
-- Can the mod read a file inside its own plugin folder, and through what path (ticket: The mod reading its own plugin files).
 
 ## Notes
 
@@ -57,6 +56,7 @@ Engineering, in this plugin. Sessions read ADR 0002, ADR 0024, `plugins/forge-sd
   - This repository drops the dependency from `plugin.json`, `allowCrossMarketplaceDependenciesOn` and the description from `marketplace.json`, and the official plugin's enable flag from `.claude/settings.json`.
   - ADR 0029 supersedes ADRs 0002 and 0024; `Decision:` lines in `design.md`.
   - Glossary: **wrapped skill**, **shipped skill**, **bundled skills**.
+- [The mod reading its own plugin files](../../../.scratch/vendor-matt-skills/issues/02-the-mod-reading-its-own-plugin-files.md): `$.plugin.root` plus `$.fs.read` reaches `upstream/` and `UPSTREAM.lock`, installed or local; the run pane's stand-in host needs cases for the new paths.
 
 ## Not yet specified
 
