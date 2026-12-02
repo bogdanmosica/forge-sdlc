@@ -34,7 +34,7 @@ The owner of a host installing forge-sdlc, who gets one plugin and one way in. T
 
 ### Open questions
 
-- Does the plugin loader, and `claude plugin validate --strict`, accept a non-skill folder `upstream/` in the plugin (ticket: A non-skill folder in the plugin).
+none: both research tickets resolved.
 
 ## Notes
 
@@ -57,6 +57,7 @@ Engineering, in this plugin. Sessions read ADR 0002, ADR 0024, `plugins/forge-sd
   - ADR 0029 supersedes ADRs 0002 and 0024; `Decision:` lines in `design.md`.
   - Glossary: **wrapped skill**, **shipped skill**, **bundled skills**.
 - [The mod reading its own plugin files](../../../.scratch/vendor-matt-skills/issues/02-the-mod-reading-its-own-plugin-files.md): `$.plugin.root` plus `$.fs.read` reaches `upstream/` and `UPSTREAM.lock`, installed or local; the run pane's stand-in host needs cases for the new paths.
+- [A non-skill folder in the plugin](../../../.scratch/vendor-matt-skills/issues/01-a-non-skill-folder-in-the-plugin.md): `upstream/` and whole copied skill folders pass `validate --strict` with no warning; the loader reads only `skills/<name>/` and manifest paths; the cache keeps non-skill folders.
 
 ## Not yet specified
 
