@@ -20,7 +20,8 @@ The leading words of forge-sdlc, one line each. The design ([docs/design.md](doc
 - **effort branch**: `feat/<slug>`, the only branch an effort pushes; every artifact, research note and slice merge lands on it, and a human merges it.
 - **assumption line**: one bullet under `## Assumptions to confirm`, either `recommended: <reading taken> (source: ...)`, which lets the stage continue, or `open: <question>`, which only the owner settles.
 - **policy skill**: a host skill the spec-writer and the reviewer apply by name, listed in the roster's `policy` slot (formerly `## Policy skills` in `forge.md`, still read while deprecated); what it cannot resolve becomes a flagged concern.
-- **bundled skills**: Matt Pocock's skills shipped inside forge-sdlc, copied unmodified from one pinned upstream release that `UPSTREAM.lock` names; each is a wrapped skill or a shipped skill.
+- **bundled skills**: forge's own copies of Matt Pocock's skills, forked from a pinned upstream release and edited by the owner against evals; each is a wrapped skill or a shipped skill.
+- **upstream base**: the upstream release a bundled skill was last merged from, recorded in `UPSTREAM.lock`; the common ancestor when a newer release is merged in, and what a skill's eval baseline runs.
 - **wrapped skill**: a bundled skill the frame reads by file and never offers as a command, because a forge-sdlc stage runs it with the frame around it (`wayfinder`, `to-spec`, `to-tickets`, `implement-spec`, `code-review`, `pr`, ...).
 - **shipped skill**: a bundled skill offered as `forge-sdlc:<name>`, called as it is by a slot or by the human (`tdd`, `grilling`, `domain-modeling`, ...).
 - **tripwire**: the upstream drift check, `UPSTREAM.lock` read by the `skills-version` hook and `skill-path.mjs --check`: a missing, changed or broken mattpocock-skills warns instead of silently misreading.
