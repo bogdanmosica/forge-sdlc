@@ -77,12 +77,13 @@ export const ROSTER_FILE = path.join('docs', 'agents', 'forge.yaml');
 
 /**
  * The host's resolved roster (roster.mjs): its forge.yaml over the defaults and its forge.md's
- * deprecated sections. Without forge.yaml, the defaults and whatever forge.md still sets.
+ * deprecated sections, a shipped `mattpocock-skills:<name>` read as `forge-sdlc:<name>` (UPSTREAM.lock).
+ * Without forge.yaml, the defaults and whatever forge.md still sets.
  */
 export function readRoster(hostDir) {
   const file = path.join(hostDir, ROSTER_FILE);
   const yaml = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-  return resolveRoster(yaml, readHostConfig(hostDir) ?? undefined);
+  return resolveRoster(yaml, readHostConfig(hostDir) ?? undefined, { shipped: shippedSkills() });
 }
 
 /** The names UPSTREAM.lock lists as shipped: Matt's skills bundled as `forge-sdlc:<name>`. */

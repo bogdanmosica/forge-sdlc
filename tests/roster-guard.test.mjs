@@ -126,6 +126,14 @@ test('under enforcement a shipped skill passes once the roster lists it under al
   denied(check(skillCall(dir, 'forge-sdlc:domain-modeling')));
 });
 
+test('under enforcement an aliased mattpocock-skills:<name> accounts for the shipped forge-sdlc:<name>', () => {
+  const dir = rosterHost(enforced('slots:', '  domain-modeling: mattpocock-skills:domain-modeling', 'allow:', '  skills: [mattpocock-skills:research]'));
+  passes(check(skillCall(dir, 'forge-sdlc:domain-modeling')));
+  passes(check(skillCall(dir, 'forge-sdlc:research')));
+  denied(check(skillCall(dir, 'mattpocock-skills:research')), 'the old name itself is no longer accounted for');
+  denied(check(skillCall(dir, 'forge-sdlc:diagnosing-bugs')));
+});
+
 test('a qualified entry matches exactly, a bare entry with or without any plugin prefix', () => {
   const dir = rosterHost(enforced('allow:', '  agents: [scout, tools:mapper]', '  skills: [fmt, util:lint]'));
   passes(check(agentCall(dir, 'scout')));

@@ -106,6 +106,15 @@ test('the JSON form without forge.yaml is the defaults with no problems', () => 
   assert.equal(r.slots['implementer.tdd'], 'forge-sdlc:tdd');
 });
 
+test('a shipped mattpocock-skills:<name> prints as forge-sdlc:<name>, its deprecation in the JSON problems; an unbundled one as written', () => {
+  const { dir } = rosterHost({ yaml: 'version: 1\nslots:\n  implementer.tdd: mattpocock-skills:tdd\n  grilling: mattpocock-skills:grill-me\n' });
+  assert.equal(line(dir, 'implementer.tdd'), 'forge-sdlc:tdd');
+  assert.equal(line(dir, 'grilling'), 'mattpocock-skills:grill-me');
+  assert.deepEqual(json(dir).problems, [
+    'roster: slots.implementer.tdd "mattpocock-skills:tdd" is deprecated; read as forge-sdlc:tdd until 0.11.0, write forge-sdlc:tdd instead',
+  ]);
+});
+
 test('exit 2 with the usage on stderr and nothing on stdout for an unknown slot, a missing --project, or extra words', () => {
   const { dir } = rosterHost();
   for (const args of [['tdd', '--project', dir], ['implementer.tdd'], [], ['grilling', 'policy', '--project', dir], ['grilling', '--project']]) {
