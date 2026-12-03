@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { accessSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -230,7 +230,48 @@ test('every forge-sdlc command has a triggering case that fires it', () => {
 
 /* Scaffolds and hooks, as the engine runs them */
 
-/** Run a case's scaffold in an empty workspace with the scaffold's minimal env; the workspace path. */
+/**
+ * The skills suite's stand-in upstream, built once: a git repository holding every bundled skill at
+ * its lock path, tagged at the base and moved past it by one commit, and a copy of the eval suites
+ * under a plugin whose UPSTREAM.lock pins every skill to that base. A -base scaffold reads it through
+ * MATT_SKILLS_SRC, as tools/refresh-matt-skills.sh reads its offline clone, so no test reaches the network.
+ */
+let rig;
+const BASE_TAG = 'v9.9.9';
+const baseText = (skill) => `---\nname: ${skill}\n---\n\n${skill} as of the upstream base\n`;
+function skillsRig() {
+  if (rig) return rig;
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'forge-eval-skills-')));
+  const up = path.join(root, 'upstream');
+  const g = (...args) => {
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd: up, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  mkdirSync(up);
+  g('init', '-q', '-b', 'main');
+  const lock = readLock();
+  const put = (text) => {
+    for (const [skill, s] of Object.entries(lock.skills)) {
+      mkdirSync(path.join(up, s.path, 'agents'), { recursive: true });
+      writeFileSync(path.join(up, s.path, 'SKILL.md'), text(skill));
+      writeFileSync(path.join(up, s.path, 'agents', 'sibling.md'), `${skill}'s sibling\n`);
+    }
+    g('add', '-A');
+    g('commit', '-q', '-m', 'release');
+  };
+  put(baseText);
+  g('tag', BASE_TAG);
+  const sha = g('rev-parse', 'HEAD');
+  put((skill) => `---\nname: ${skill}\n---\n\n${skill} after the base\n`);
+  const plug = path.join(root, 'plugin');
+  for (const part of ['lib', 'skills']) cpSync(path.join(evals, part), path.join(plug, 'evals', part), { recursive: true });
+  const lockText = readFileSync(path.join(plugin, 'UPSTREAM.lock'), 'utf8').replace(/^([\w-]+: (?:wrapped|shipped)) \S+@[0-9a-f]+ /gm, `$1 ${BASE_TAG}@${sha} `);
+  writeFileSync(path.join(plug, 'UPSTREAM.lock'), lockText);
+  return (rig = { up, plug });
+}
+
+/** Run a case's scaffold in an empty workspace with the scaffold's minimal env; the workspace path. A skills case runs against the stand-in upstream. */
 function scaffold(c) {
   const base = mkdtempSync(path.join(tmpdir(), 'forge-eval-'));
   const work = path.join(base, 'work');
@@ -238,10 +279,30 @@ function scaffold(c) {
   mkdirSync(work);
   mkdirSync(home);
   const env = { PATH: process.env.PATH, HOME: home, TMPDIR: tmpdir(), TERM: 'dumb' };
-  const r = spawnSync('bash', [path.join(c.dir, 'fixture.sh')], { cwd: work, env, encoding: 'utf8' });
+  let script = path.join(c.dir, c.yaml.context.scaffold_script);
+  if (c.suite === 'skills') {
+    const { up, plug } = skillsRig();
+    script = path.join(plug, path.relative(plugin, script));
+    env.MATT_SKILLS_SRC = up;
+  }
+  const r = spawnSync('bash', [script], { cwd: work, env, encoding: 'utf8' });
   assert.equal(r.status, 0, `${c.name}: scaffold failed: ${r.stderr}`);
   return { work, base };
 }
+
+test('a -base scaffold lays its skill as of the locked upstream base into the project skills; the plugin arm lays none', () => {
+  for (const c of skillCases) {
+    const { work } = scaffold(c);
+    const laid = path.join(work, '.claude', 'skills', c.skill);
+    if (!isBase(c)) {
+      assert.ok(!existsSync(path.join(work, '.claude', 'skills')), `${c.name}: the plugin arm lays no project skill`);
+      continue;
+    }
+    assert.equal(readFileSync(path.join(laid, 'SKILL.md'), 'utf8'), baseText(c.skill), `${c.name}: SKILL.md as of the base, not the bundle or a later commit`);
+    assert.ok(existsSync(path.join(laid, 'agents', 'sibling.md')), `${c.name}: the whole folder, siblings included`);
+    assert.equal(spawnSync('git', ['status', '--porcelain'], { cwd: work, encoding: 'utf8' }).stdout, '', `${c.name}: committed with the host`);
+  }
+});
 
 test('every scaffold builds its host', () => {
   for (const c of cases) {
