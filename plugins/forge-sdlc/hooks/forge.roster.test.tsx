@@ -41,7 +41,7 @@ function seat(on: On, files: Record<string, string>): void {
   // a path the mod reads, as the keys above: the plugin's `forge-sdlc/agents/...`
   // wherever the kit puts its root, the host's `docs/agents/<file>` against the session cwd
   const norm = (p: string) =>
-    p.match(/(forge-sdlc(?:\/(?:skills|agents)(?:\/.*)?)?|docs\/agents\/[^/]+)$/)?.[1]?.replace(/\/$/, '') ?? p;
+    p.match(/(forge-sdlc(?:\/(?:skills|agents)(?:\/.*)?|\/UPSTREAM\.lock)?|docs\/agents\/[^/]+)$/)?.[1]?.replace(/\/$/, '') ?? p;
   on('session.start', ($, e) => ({ cwd: e.cwd }));
   on('command.register', ($, e) => ({ value: { command: e.name } }));
   on('ui.open', () => ({ value: { isPlaced: true } }));
@@ -220,6 +220,20 @@ test("forge.yaml and forge.md together: a ## Routing bullet the roster leaves un
     expect(textsUnder(tree, 'slots'), surface).toContainEqual(
       expect.stringMatching(/^policy +writing-for-agents, security$/),
     );
+    await ui.unmount();
+  }
+});
+
+test("a shipped mattpocock-skills:<name> in the slots reads as forge-sdlc:<name>, through the plugin's UPSTREAM.lock", async ($, on) => {
+  const lock = 'repo: github.com/mattpocock/skills\npr: wrapped v1.3.1@abc skills/engineering/pr\ntdd: shipped v1.3.1@abc skills/engineering/tdd\n';
+  const roster = ['version: 1', 'slots:', '  implementer.tdd: mattpocock-skills:tdd', ''].join('\n');
+  seat(on, { ...AGENTS, 'docs/agents/forge.yaml': roster, 'forge-sdlc/UPSTREAM.lock': lock });
+  await start($);
+  await forge($, 'agents');
+  for (const surface of SURFACES) {
+    const ui = await mount($, surface);
+    const slots = textsUnder(await ui.drawn(), 'slots');
+    expect(slots, surface).toContainEqual(expect.stringMatching(/^implementer\.tdd +forge-sdlc:tdd$/));
     await ui.unmount();
   }
 });
