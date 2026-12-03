@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { installedUpstream, skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
+import { skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
 
 const plugin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'forge-sdlc');
 const skillDir = path.join(plugin, 'skills', 'wayfinder');
@@ -131,10 +131,9 @@ test('the upstream procedure is not pasted: the frame points at the file', () =>
   assert.ok(skill.split('\n').length < 110, 'under one screen and a half');
 });
 
-test('no line of the upstream wayfinder file is copied into the skill', (t) => {
-  const upstream = installedUpstream({ env: process.env, projectDir: path.resolve(plugin, '..', '..') });
-  const file = upstream && skillFile(upstream.root, 'wayfinder');
-  if (!file) return t.skip('set MATTPOCOCK_SKILLS_ROOT to the pocock-skills root to compare against the upstream file');
+test('no line of the bundled wayfinder file is copied into the skill', () => {
+  const file = skillFile('wayfinder');
+  assert.ok(file, 'the bundle wraps wayfinder');
   const lines = readFileSync(file, 'utf8')
     .split('\n')
     .map((l) => l.trim())
