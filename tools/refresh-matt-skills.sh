@@ -91,6 +91,11 @@ while IFS= read -r line; do
   # shellcheck disable=SC2086 # split the line into its fields
   set -- $line
   [ "$#" -ge 4 ] || die "UPSTREAM.lock: an entry needs a kind, a base and a path: $1"
+  # The name ends in a colon: the base rewrite finds the entry's line by it.
+  case $1 in
+    *:) ;;
+    *) die "UPSTREAM.lock: an entry starts with its name and a colon, not '$1'" ;;
+  esac
   name=${1%:}
   # The name becomes a folder under the bundle: one plain folder name, never a path out of it.
   case $name in
