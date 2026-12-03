@@ -6,6 +6,9 @@
 # through bin/skill-path.mjs. A shipped skill lives in skills/<name>/ and is offered as
 # forge-sdlc:<name>. The headings are the frame's contract with a wrapped skill: each must open a
 # line of its SKILL.md exactly as written here (tests/upstream.test.mjs holds the bundle to it).
+# pr and handoff list none: their readers take the whole body. The run band strips two texts from
+# the handoff body, held in place by tests/upstream.test.mjs (re-read them on a bump):
+# handoff: "Save to the temporary directory ..." (first paragraph) | "If the user passed arguments ..."
 repo: github.com/mattpocock/skills
 wayfinder: wrapped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/engineering/wayfinder | ## The Map | ## Destination | ## Ticket Types | ## Fog of war | ### Chart the map | ### Work through the map
 to-spec: wrapped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/engineering/to-spec | ## Problem Statement | ## Solution | ## User Stories | ## Implementation Decisions | ## Testing Decisions | ## Out of Scope

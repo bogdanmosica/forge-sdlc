@@ -84,6 +84,8 @@ import { run as runProcess } from './sessions';
 import { parseMark } from './run-pane/mark';
 import { HIDDEN_COMMANDS, hiddenMatcher } from './run-pane/hidden-commands';
 import { parseWorktrees } from './run-pane/worktrees';
+import { UNINSTALL_SCOPES, officialPluginProblems } from './run-pane/official';
+import type { UninstallScope } from './run-pane/official';
 import { projectDir } from './run-pane/project-dir';
 import { frontierOf, readMap } from './run-pane/tracker';
 import { FORGE_COMMAND, registerForge } from './forge';
@@ -201,7 +203,7 @@ async function readConfig($: EngineInterface): Promise<ForgeConfig | undefined> 
 // each problem is toasted the first time it is seen.
 async function sayOnce(
   $: EngineInterface,
-  section: 'routing' | 'roster' | 'crew' | 'mark' | 'worktrees',
+  section: 'routing' | 'roster' | 'crew' | 'mark' | 'worktrees' | 'plugins',
   problems: string[],
 ) {
   const note = problems.length ? problems.join(' · ') : undefined;
@@ -216,6 +218,22 @@ async function sayOnce(
 async function shippedSkills($: EngineInterface): Promise<string[]> {
   const text = await readOrUndefined($, `${$.plugin.root}/UPSTREAM.lock`);
   return text === undefined ? [] : shippedOf(parseLock(text));
+}
+
+// The official mattpocock-skills plugin still enabled in a scope `claude plugin
+// uninstall` takes: each scope's `enabledPlugins` read alone (the one key the
+// check needs; the merge would not say which scope), a scope that cannot be read
+// saying nothing.
+async function officialStillEnabled($: EngineInterface): Promise<string[]> {
+  const enabled: Partial<Record<UninstallScope, unknown>> = {};
+  for (const source of UNINSTALL_SCOPES) {
+    try {
+      enabled[source] = await $.settings.read({ key: 'enabledPlugins', source });
+    } catch {
+      /* unreadable: nothing to say for this scope */
+    }
+  }
+  return officialPluginProblems(enabled);
 }
 
 // The host config's routing and roster, read fresh at each refresh and spawn:
@@ -383,6 +401,7 @@ async function tick($: EngineInterface): Promise<void> {
   const mark = parseMark(config);
   await sayOnce($, 'mark', mark.problems);
   await sayOnce($, 'worktrees', parseWorktrees(config).problems);
+  await sayOnce($, 'plugins', await officialStillEnabled($));
   await readRouting($, config, false);
   const next: RunPaneSnapshot = {
     usage,
