@@ -17,6 +17,11 @@ export const GROUPS: { title: string; skills: string[]; mods?: true }[] = [
   { title: 'Loop', skills: ['wayfinder', 'spec', 'plan', 'build'] },
   { title: 'Setup', skills: ['init'] },
   { title: 'Tools', skills: ['help', 'status', 'intent', 'slice-review'], mods: true },
+  // The shipped skills: Matt's procedures bundled as forge-sdlc:<name> (UPSTREAM.lock).
+  {
+    title: 'Skills',
+    skills: ['tdd', 'prototype', 'grilling', 'domain-modeling', 'codebase-design', 'research', 'diagnosing-bugs', 'writing-for-agents'],
+  },
 ];
 
 // Skills run by agents only, or an alias kept one version: none today.
