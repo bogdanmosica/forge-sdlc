@@ -23,10 +23,9 @@ test('SKILL.md frontmatter: name, description, user-invoked, argument hint', () 
   assert.match(fm, /^argument-hint: "<idea> \| #issue \| <slug>"$/m);
 });
 
-test('follows the upstream wayfinder by file through the resolver and stops on exit 1 with the install line', () => {
-  assert.match(skill, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/skill-path\.mjs" wayfinder/);
-  assert.match(skill, /exit 1/);
-  assert.match(skill, /install line/i);
+test('follows the bundled wayfinder by file through the resolver and stops on exit 2 with the line it printed', () => {
+  assert.match(skill, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/skill-path\.mjs" wayfinder[^\n]*Exit 2 stops with the line it printed/);
+  assert.doesNotMatch(skill, /install line/i);
   assert.doesNotMatch(skill, /Skill tool[^\n]*mattpocock-skills:wayfinder/);
 });
 
