@@ -167,7 +167,7 @@ test('researcher: Sonnet, medium, read/search/web, writes only under docs/resear
   assert.ok(!tools.includes('Agent'));
   assert.match(a, /docs\/research\/<slug>\//);
   assert.match(a, /\.forge\/notes\/<slug>\//);
-  assert.match(a, /mattpocock-skills:research/);
+  assert.match(a, /forge-sdlc:research/);
   assert.match(a, /primary source/);
 });
 

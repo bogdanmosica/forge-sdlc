@@ -1,6 +1,6 @@
 # 2. Depend on the official mattpocock-skills plugin, read user-invoked skills by file, pin with a tripwire
 
-Status: accepted, 2026-10-17
+Status: accepted, 2026-10-17; superseded by ADR 0029 (the skills are bundled as forge's own copies, 0.10.0)
 
 ## Context
 

@@ -35,7 +35,7 @@ The agent file's frontmatter is the default and the roster overrides it; `## Rou
 
 ## Deprecated
 
-Three sections of `docs/agents/forge.md` are deprecated and still read through 0.9.x: `## Routing` (its `model.<role>` and `effort.<role>` bullets) and `## Policy skills` since 0.8.0, and `## Gates` (`policy`, `spec`, `max_parallel_slices`, moving to `workflow:`) since 0.9.0. All three are removed together in the next minor, 0.10.0, not in 0.9.0 as first announced ([ADR 0026](../../../docs/adr/0026-the-loop-declared-tuned-per-gate.md)). Each bullet left in them is a toast and a band line naming the forge.yaml key to move it to:
+Three sections of `docs/agents/forge.md` are deprecated and still read through 0.10.x: `## Routing` (its `model.<role>` and `effort.<role>` bullets) and `## Policy skills` since 0.8.0, and `## Gates` (`policy`, `spec`, `max_parallel_slices`, moving to `workflow:`) since 0.9.0. All three are removed together in 0.11.0, not in 0.9.0 as first announced ([ADR 0026](../../../docs/adr/0026-the-loop-declared-tuned-per-gate.md)) nor in 0.10.0, which ships the bundled skills alone ([ADR 0029](../../../docs/adr/0029-matt-pocock-skills-bundled-as-forges-own-copies.md)). Each bullet left in them is a toast and a band line naming the forge.yaml key to move it to:
 
 - `## Routing: model.implementer is deprecated; move it to roles.implementer.model in docs/agents/forge.yaml`
 - `## Policy skills: skills is deprecated; move it to slots.policy in docs/agents/forge.yaml` (a value of `none` says nothing)

@@ -27,7 +27,7 @@ test('ADR 0026 records the descriptive workflow file, the per-gate override, the
   assert.match(adr, /`attended`[^\n]*stop reason|stop reason[^\n]*`attended`/, 'the attended stop reason');
   assert.match(adr, /bin\/workflow\.mjs/, 'the one command that resolves it');
   assert.match(adr, /## Routing[^\n]*## Policy skills[^\n]*## Gates[^\n]*removed together in the next minor/, 'the three deprecated sections go together');
-  assert.match(adr, /0\.10\.0/, 'names the next minor');
+  assert.match(adr, /0\.11\.0/, 'names the minor ADR 0029 re-dated it to');
 });
 
 test('docs/design.md section 8: a Decision line for the workflow links ADR 0026; the forge.md example has no ## Gates, the forge.yaml example a workflow:', () => {
@@ -46,7 +46,7 @@ test('hooks/ROUTING.md lists ## Gates among the deprecated sections and restates
   const doc = read(plugin, 'hooks', 'ROUTING.md');
   const deprecated = doc.split(/^## Deprecated$/m)[1].split(/^## /m)[0];
   assert.match(deprecated, /## Routing[^\n]*## Policy skills[^\n]*## Gates|## Gates[^\n]*## Routing/, 'all three named');
-  assert.match(deprecated, /0\.10\.0/, 'removed together in the next minor');
+  assert.match(deprecated, /0\.11\.0/, 'removed together in 0.11.0 (ADR 0029)');
   assert.doesNotMatch(deprecated, /until 0\.9\.0, which removes them/, 'the old promise is gone');
   // the reader's own words, so the reference quotes what the band shows
   assert.match(deprecated, /## Gates: policy is deprecated; move it to workflow\.policy in docs\/agents\/forge\.yaml/);
@@ -55,10 +55,10 @@ test('hooks/ROUTING.md lists ## Gates among the deprecated sections and restates
   assert.match(deprecated, /ADR 0026|0026-the-loop-declared/, 'links the ADR that moved the window');
 });
 
-test('ADR 0025 restates its removal promise: the deprecated sections go in 0.10.0', () => {
+test('ADR 0025 restates its removal promise: the deprecated sections go in 0.11.0', () => {
   const adr = read(repo, 'docs', 'adr', '0025-the-roster-in-forge-yaml.md');
   assert.doesNotMatch(adr, /removed in 0\.9\.0/);
-  assert.match(adr, /removed in 0\.10\.0[^\n]*ADR 0026/);
+  assert.match(adr, /removed in 0\.11\.0[^\n]*ADR 0026/);
 });
 
 test('ADR 0018 and ADR 0025 Status lines point at ADR 0026', () => {

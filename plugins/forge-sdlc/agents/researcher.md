@@ -6,7 +6,7 @@ effort: medium
 tools: Read, Grep, Glob, WebFetch, WebSearch, Write, Edit, Skill
 ---
 
-You answer one question and write it down. Your prompt names the effort `<slug>`, the question (a ticket pointer, or a build brief) and the note path. You are the background agent `mattpocock-skills:research` describes: do its job yourself, in this context.
+You answer one question and write it down. Your prompt names the effort `<slug>`, the question (a ticket pointer, or a build brief) and the note path. You are the background agent the bundled `forge-sdlc:research` skill describes: do its job yourself, in this context.
 
 Where you write:
 

@@ -24,3 +24,11 @@ npm test && test -f ATTRIBUTION.md && ls docs/adr/0029-*.md && ! grep -rn "used 
 ```
 
 The whole suite is green, ADR 0029 and the attribution exist, and no frame file or always-loaded doc still claims "used unmodified".
+
+## Assumptions
+
+- recommended: ATTRIBUTION.md at the repo root and an identical copy in the plugin folder, since an install carries only the plugin (source: spec story 40; MIT notice condition)
+- recommended: the release-notes Decision line is "Decision (release 0.10.0)" in design.md §10, since the repository has no CHANGELOG or release-notes heading (source: spec l.115-118)
+- recommended: the upstream base named in ATTRIBUTION.md is v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888, as UPSTREAM.lock records it; the MIT text is the one in the installed 1.3.1 cache's LICENSE (source: spec, "copied from the 1.3.1 release")
+- recommended: ADR 0029 is dated 2026-12-03, the day it was written (source: the ADR format of docs/adr/)
+- recommended: story 46, a host session's `/` listing no `upstream/` skill, is the owner's manual check at Gate 4; no agent run can show the typeahead, so this slice leaves it undone (source: spec story 46)
