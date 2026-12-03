@@ -44,6 +44,12 @@ Three sections of `docs/agents/forge.md` are deprecated and still read through 0
 - `## Gates: spec always is deprecated and has no docs/agents/forge.yaml equivalent; Gate 2 follows workflow.policy`
 - `## Routing: model.Explore is deprecated and has no docs/agents/forge.yaml equivalent; it stops working when ## Routing is removed`: a bullet for an agent type that is no role (`Explore`, or any other type verbatim) works only through the deprecated section.
 
+Since 0.10.0 forge-sdlc ships Matt's skills it builds on as its own `forge-sdlc:<name>` (the `shipped` lines of `UPSTREAM.lock`), and the slot defaults read `forge-sdlc:<name>`. A `mattpocock-skills:<name>` whose `<name>` the lock ships, written in a slot, `slots.policy`, `allow.skills` or the deprecated `## Policy skills`, still resolves, to `forge-sdlc:<name>`, until 0.11.0, with one band line each:
+
+- `roster: slots.implementer.tdd "mattpocock-skills:tdd" is deprecated; read as forge-sdlc:tdd until 0.11.0, write forge-sdlc:tdd instead`
+
+A `mattpocock-skills:<name>` the lock does not ship is left as written and needs the official plugin installed.
+
 ## Invalid entries
 
 An invalid entry is ignored on its own and the default applies for that key; the rest of the file is read. Each problem is one band line starting `roster:`, toasted once and kept in the band above the prompt while the entry stays invalid:
@@ -63,7 +69,7 @@ An invalid `## Routing` bullet, while the section lasts, is toasted as before (`
 `roster-guard` is a PreToolUse command hook on `Agent|Skill`. With no forge.yaml, or an `enforce` other than the literal `true`, it gives no decision. Under `enforce: true`:
 
 - An Agent call passes when its `subagent_type` (absent reads as `general-purpose`) is a role default `forge-sdlc:<role>`, a role's `agent`, or in `allow.agents`.
-- A Skill call passes when its `skill` is a slot's skill, a `policy` entry, any `forge-sdlc:*` skill, or in `allow.skills`.
+- A Skill call passes when its `skill` is a slot's skill, a `policy` entry, one of forge's own skills (a `forge-sdlc:<name>` the lock does not list as shipped), or in `allow.skills`. A shipped skill (`forge-sdlc:tdd`, `forge-sdlc:grilling`, ...) is judged like any other: it passes only when the roster accounts for it, so `implementer.tdd` filled with another skill denies `forge-sdlc:tdd`.
 - A plugin-qualified entry matches exactly; a bare entry matches that name with or without any plugin prefix, so `allow.agents: [reviewer]` lets every plugin's `reviewer` through.
 - Every other call is denied, the lead's and the members' alike, with a fixed reason that names the file and the keys to change, never the matched value.
 
