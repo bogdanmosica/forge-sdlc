@@ -1,4 +1,4 @@
-// The vendored skills' documentation (spec vendor-matt-skills, "Docs"): ADR 0029 and the ADRs it
+// The bundled skills' documentation (spec vendor-matt-skills, "Docs"): ADR 0029 and the ADRs it
 // supersedes and amends, ADR 0026's removals re-dated to 0.11.0, the design's Decision lines, the
 // always-loaded CLAUDE.md pointing at the lock, the reference docs, the frame files and ATTRIBUTION.md.
 import { test } from 'node:test';
@@ -12,6 +12,16 @@ const plugin = path.join(repo, 'plugins', 'forge-sdlc');
 const read = (...parts) => readFileSync(path.join(...parts), 'utf8');
 const adrFile = (n) => readdirSync(path.join(repo, 'docs', 'adr')).find((f) => f.startsWith(`${n}-`));
 const status = (n) => /^Status: .*$/m.exec(read(repo, 'docs', 'adr', adrFile(n)))[0];
+const lockNames = () => read(plugin, 'UPSTREAM.lock').split('\n').map((l) => /^([a-z][a-z-]*): (wrapped|shipped) /.exec(l)?.[1]).filter(Boolean);
+// No line of a doc names three or more of the lock's skills in backticks: the doc points at the lock instead.
+const noLineListsTheSet = (text, where) => {
+  const names = lockNames();
+  assert.ok(names.length >= 10, 'the lock lists the bundle');
+  for (const line of text.split('\n')) {
+    const named = names.filter((n) => new RegExp(`\`(?:[a-z-]+:)?${n}\``).test(line));
+    assert.ok(named.length < 3, `a ${where} line restates the set: ${named.join(', ')}`);
+  }
+};
 
 test('ADR 0029 bundles the skills: supersedes 0002 and 0024, amends 0013 and 0015, re-dates 0026', () => {
   const file = adrFile('0029');
@@ -22,7 +32,7 @@ test('ADR 0029 bundles the skills: supersedes 0002 and 0024, amends 0013 and 001
   for (const heading of ['Context', 'Decision', 'Consequences']) assert.match(adr, new RegExp(`^## ${heading}$`, 'm'), heading);
   for (const term of ['UPSTREAM.lock', 'bin/skill-path.mjs', 'tools/refresh-matt-skills.sh', 'forge-sdlc:<name>', '-base', '0.10.0', '0.11.0'])
     assert.ok(adr.includes(term), term);
-  assert.doesNotMatch(adr, /^- [^\n]*\b(tdd|grilling|prototype), (tdd|grilling|prototype|codebase-design|domain-modeling|research), /m, 'points at the lock, never lists the set');
+  noLineListsTheSet(adr, 'ADR 0029');
 });
 
 test('the ADRs ADR 0029 replaces say so on their Status line', () => {
@@ -82,8 +92,6 @@ test('docs/design.md: no dependency, tripwire hook or upstream suite left, and t
   assert.match(decision(twelve, 'skill baseline') ?? '', /-base[^\n]*\]\(adr\/0029-/);
 });
 
-const lockNames = () => read(plugin, 'UPSTREAM.lock').split('\n').map((l) => /^([a-z][a-z-]*): (wrapped|shipped) /.exec(l)?.[1]).filter(Boolean);
-
 test('CLAUDE.md: the skills are forge\'s own copies edited against evals, the lock holds the set, and no line lists it', () => {
   const claude = read(repo, 'CLAUDE.md');
   assert.doesNotMatch(claude, /used unmodified|MATTPOCOCK_SKILLS_ROOT|--check|hidden-commands\.ts|install cache|loads every case for free/);
@@ -91,13 +99,9 @@ test('CLAUDE.md: the skills are forge\'s own copies edited against evals, the lo
   assert.ok(convention, 'a Conventions line on the bundled skills as forge\'s own copies');
   assert.match(convention, /UPSTREAM\.lock/);
   assert.match(convention, /evals?/);
-  const names = lockNames();
-  assert.ok(names.length >= 10, 'the lock lists the bundle');
-  for (const line of claude.split('\n')) {
-    const named = names.filter((n) => new RegExp(`\`(?:[a-z-]+:)?${n}\``).test(line));
-    assert.ok(named.length < 3, `a CLAUDE.md line restates the set: ${named.join(', ')}`);
-  }
+  noLineListsTheSet(claude, 'CLAUDE.md');
   const skillPath = claude.split('\n').find((l) => l.startsWith('- `node plugins/forge-sdlc/bin/skill-path.mjs'));
+  assert.ok(skillPath, 'a Commands line for bin/skill-path.mjs');
   assert.match(skillPath, /exit[^\n]*2[^\n]*(not list|unlisted)/, 'skill-path exits 2 for a name the lock does not list');
   const refresh = claude.split('\n').find((l) => l.startsWith('- `tools/refresh-matt-skills.sh'));
   assert.match(refresh ?? '', /exit 0[^\n]*1[^\n]*2[^\n]*3/, 'the refresh command and its exit codes');
@@ -123,6 +127,7 @@ test('README, contracts, how-it-works and the glossary drop the dependency, the 
   assert.match(row, /skill-path\.mjs/);
   assert.doesNotMatch(docs['docs/contracts.md'], /never copied/);
   const tripwire = docs['GLOSSARY.md'].split('\n').find((l) => l.startsWith('- **tripwire**'));
+  assert.ok(tripwire, 'a **tripwire** entry in GLOSSARY.md');
   assert.match(tripwire, /npm test/);
   assert.match(tripwire, /UPSTREAM\.lock/);
 });
@@ -160,10 +165,25 @@ test('ATTRIBUTION.md credits the bundle under MIT at its upstream base, at the r
   assert.match(text, /\bMIT\b/);
   const bases = lockBases();
   assert.ok(bases.length >= 1);
-  for (const base of bases) assert.ok(text.includes(base), `names the upstream base ${base}`);
+  for (const base of bases) assert.ok(text.includes(`upstream base \`${base}\``), `names the upstream base ${base} as the upstream base`);
+  for (const [, target] of text.matchAll(/\]\(([^)]+)\)/g))
+    assert.match(target, /^https:\/\//, `a relative link (${target}) breaks in one of the two copies: use a full URL or code text`);
   assert.match(text, /UPSTREAM\.lock/, 'points at the lock for the set and its changes');
   assert.match(text, /^Copyright \(c\) 2026 Matt Pocock$/m);
   assert.match(text, /Permission is hereby granted, free of charge, to any person obtaining a copy/);
   assert.match(text, /The above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software\./);
   assert.match(text, /THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR/);
+});
+
+// Every doc the effort touched closes each code fence it opens: an odd count of line-start fences
+// leaves a block open and renders the rest of the doc as code.
+test('the touched docs close every code fence they open', () => {
+  const docs = ['README.md', 'CLAUDE.md', 'GLOSSARY.md', 'ATTRIBUTION.md', 'docs/design.md', 'docs/contracts.md', 'docs/how-it-works.md',
+    'plugins/forge-sdlc/ATTRIBUTION.md', 'plugins/forge-sdlc/agents/researcher.md', 'plugins/forge-sdlc/hooks/ROUTING.md',
+    'plugins/forge-sdlc/skills/spec/SPEC-EXTRAS.md', 'plugins/forge-sdlc/skills/wayfinder/SKILL.md',
+    ...readdirSync(path.join(repo, 'docs', 'adr')).filter((f) => /^00(02|13|15|24|25|26|29)-/.test(f)).map((f) => `docs/adr/${f}`)];
+  for (const doc of docs) {
+    const fences = read(repo, doc).split('\n').filter((l) => /^\s*(```|~~~)/.test(l)).length;
+    assert.equal(fences % 2, 0, `${doc} has ${fences} line-start code fences, an odd count leaves one open`);
+  }
 });
