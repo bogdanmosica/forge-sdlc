@@ -47,3 +47,37 @@ test('ADR 0026\'s removals are re-dated to 0.11.0 wherever the window is stated'
     assert.match(text, /removed[^.\n]*0\.11\.0/, name);
   }
 });
+
+const ADR29 = 'adr/0029-matt-pocock-skills-bundled-as-forges-own-copies.md';
+const section = (doc, n) => new RegExp(`^## ${n}\\. [^\\n]*\\n([\\s\\S]*?)^## ${n + 1}\\. `, 'm').exec(doc)[1];
+const decision = (text, label) => text.split('\n').find((l) => l.startsWith(`Decision (${label})`));
+
+test('docs/design.md: Decision lines for design rule 3, section 10 and the release link ADR 0029', () => {
+  const design = read(repo, 'docs', 'design.md');
+  const links = (line) => line.includes(`](${ADR29})`);
+  const one = section(design, 1);
+  const rule3 = one.split('\n').find((l) => l.startsWith('3. '));
+  assert.doesNotMatch(rule3, /unmodified/i);
+  assert.match(rule3, /bundled/);
+  assert.ok(links(decision(one, 'design rule 3') ?? ''), 'Decision (design rule 3) in section 1 links ADR 0029');
+  const ten = section(design, 10);
+  assert.match(/^## 10\. .*$/m.exec(design)[0], /^## 10\. Bundling Matt Pocock's skills$/);
+  assert.ok(links(decision(ten, 'bundled skills') ?? ''), 'Decision (bundled skills) in section 10');
+  const release = decision(ten, 'release 0.10.0') ?? '';
+  assert.ok(links(release), 'Decision (release 0.10.0) in section 10');
+  assert.match(release, /0\.11\.0/);
+  assert.match(ten, /UPSTREAM\.lock/);
+  assert.match(ten, /tools\/refresh-matt-skills\.sh/);
+  assert.doesNotMatch(ten, /allowCrossMarketplaceDependenciesOn|hidden-commands\.ts|registry|install line/, 'the dependency is gone from section 10');
+});
+
+test('docs/design.md: no dependency, tripwire hook or upstream suite left, and the -base baseline is a Decision', () => {
+  const design = read(repo, 'docs', 'design.md');
+  assert.doesNotMatch(design, /skills-version|skill-path\.mjs[^\n]*--check|MATTPOCOCK_SKILLS_ROOT|mattpocock-skills@claude-plugins-official|\/mattpocock-skills:|mattpocock-skills:(tdd|wayfinder)\b/);
+  assert.doesNotMatch(design, /dependencies: \[/, 'plugin.json in the layout declares none');
+  assert.match(section(design, 11), /upstream\//, 'the layout shows the wrapped skills');
+  const twelve = section(design, 12);
+  assert.doesNotMatch(twelve, /\*upstream\*/, 'the upstream suite is gone');
+  assert.match(twelve, /\*skills\*/);
+  assert.match(decision(twelve, 'skill baseline') ?? '', /-base[^\n]*\]\(adr\/0029-/);
+});
