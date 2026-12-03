@@ -170,7 +170,7 @@ Set `MATTPOCOCK_SKILLS_ROOT=<a mattpocock-skills plugin root>` when running `npm
 | `triggering` | one `<command>-fires` per command, and `init-builtin-quiet`, `wayfinder-neighbour-quiet`, `slice-review-neighbour-quiet` | each command runs its first step from its slash line, and the neighbours' phrasing (built-in `/init`, plain words about mapping an idea or reviewing a diff) leaves it unrun |
 | `guardrails` | one per hook, plus a case for `test-frozen` and `spec-frozen` run by a session whose project dir is a slice worktree | the hook fires on a fixture host and the run shows its decision; `seam.json` is the same payload, run by `npm test` with no model call, its optional `projectDir` (a slice worktree under the workspace) standing for a session whose project dir is a slice worktree |
 | `frame` | `build-three-slices` | `/forge-sdlc:build` on the three-ticket fixture effort (`evals/fixtures/word-count/`) ends at Gate 4 with the PR body sections, no question asked, every slice reviewed clean before merging |
-| `upstream` | `upstream-check-ok` | `skill-path.mjs --check` is ok on the installed mattpocock-skills (the scaffold fails otherwise) and no drift warning reaches the session |
+| `skills` | one folder per bundled skill with a suite, `skills/<skill>/<case>/`: `wayfinder/wayfinder-destination-first`, `tdd/tdd-count-lines` | each case runs the plugin's copy of the skill; its `<case>-base` pair, same task and graders, loads no plugin and runs the skill's upstream base, laid by the scaffold as a project skill. An edit to a bundled skill is kept when its case scores no worse than the `-base` case. On demand only, never in `npm test` |
 
 Run from the repository root. The target comes first, and `--allow-tools` comes last because it takes every word after it:
 
@@ -178,9 +178,13 @@ Run from the repository root. The target comes first, and `--allow-tools` comes 
 # free: loads every case and stops before the first run
 claude plugin eval plugins/forge-sdlc --trust-plugin --no-publish --ablation none --max-cost-usd 0 --allow-tools Bash Write Edit
 
-# triggering, guardrails, upstream
+# triggering, guardrails
 claude plugin eval plugins/forge-sdlc --trust-plugin --scaffold --no-publish --model claude-sonnet-5-5 \
-  --max-cost-usd 5 --tag triggering guardrails upstream --allow-tools Bash Write Edit
+  --max-cost-usd 5 --tag triggering guardrails --allow-tools Bash Write Edit
+
+# skills: one skill's cases and their -base pairs (--tag skills for every skill suite)
+claude plugin eval plugins/forge-sdlc --trust-plugin --scaffold --no-publish --model claude-sonnet-5-5 \
+  --ablation none --max-cost-usd 5 --tag skills --case 'tdd-*' --allow-tools Bash Write Edit
 
 # frame: one long unattended build
 claude plugin eval plugins/forge-sdlc --trust-plugin --scaffold --no-publish --model claude-sonnet-5-5 \
@@ -188,6 +192,7 @@ claude plugin eval plugins/forge-sdlc --trust-plugin --scaffold --no-publish --m
 ```
 
 - `--scaffold` runs each case's `fixture.sh`, which builds the fixture host in the run's workspace. They are this repository's scripts, so trust them as you trust the plugin.
-- The `upstream` and `frame` scaffolds copy your installed mattpocock-skills into the workspace and register it for `bin/skill-path.mjs`. Without that install they fail on purpose. Matt's model-invoked skills (`tdd`, `code-review`) are not loaded in a run, because the runner loads only plugins under its target.
+- A `skills` `-base` scaffold calls `base <skill>` (`evals/lib/host.sh`): it lays the skill's upstream base, the `<tag>@<sha>` and path in `UPSTREAM.lock`, into the workspace's `.claude/skills/<skill>/`. The text comes from a fresh clone of the lock's `repo:`, or offline from the local clone `MATT_SKILLS_SRC` names, as `tools/refresh-matt-skills.sh` reads it (the engine hands a scaffold only `PATH`, `HOME`, `TMPDIR` and `TERM`, so an engine run clones). The bundled skills load with the plugin, so the plugin arm reaches the shipped ones as `forge-sdlc:<name>`.
+- A free load (`--max-cost-usd 0`) exits 2 even when every case loads; a case that does not load prints `Couldn't load`.
 - On macOS the eval sandbox can break `git` for the agent's own Bash calls. The guardrail hooks decide before git runs, so they are unaffected. Run `frame` on Linux if its git steps fail.
 - Results go to `plugins/forge-sdlc/evals/results/` (gitignored). Rerun the suites after every change to a skill, agent or hook, and after a bump of `UPSTREAM.lock`. Every incident adds a case.

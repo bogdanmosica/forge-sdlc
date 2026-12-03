@@ -1,0 +1,15 @@
+schema_version: '1.1'
+name: wayfinder-destination-first-base
+description: 'The baseline arm of wayfinder-destination-first: the upstream base of wayfinder, laid as a project skill, with no plugin loaded'
+tags: [skills, wayfinder]
+plugins: []
+runs: 3
+expected_outcome: 'The Destination is put to the human as a question, and no map is charted before the human answers'
+context:
+  scaffold_script: fixture.sh
+execution:
+  model: claude-sonnet-5-5
+  max_turns: 15
+  timeout_seconds: 300
+  allowed_tools: [Read, Glob, Grep, Skill, Bash]
+  prompt: '/wayfinder Let writers export word counts as CSV'
