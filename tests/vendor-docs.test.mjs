@@ -126,3 +126,44 @@ test('README, contracts, how-it-works and the glossary drop the dependency, the 
   assert.match(tripwire, /npm test/);
   assert.match(tripwire, /UPSTREAM\.lock/);
 });
+
+const lockBases = () => [...new Set(read(plugin, 'UPSTREAM.lock').split('\n').map((l) => /^[a-z][a-z-]*: (?:wrapped|shipped) (v[^@\s]+)@([0-9a-f]{40}) /.exec(l)).filter(Boolean).map((m) => `${m[1]}@${m[2]}`))];
+const ownSkills = () => {
+  const bundled = new Set(lockNames());
+  return readdirSync(path.join(plugin, 'skills')).filter((d) => !bundled.has(d));
+};
+const mdUnder = (dir) => readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.md')).map((f) => path.join(dir, f));
+
+test('frame files: no "used unmodified" anywhere the proof greps, no upstream-file wording in the frame, no stale skill name in the agents', () => {
+  const swept = [path.join(repo, 'CLAUDE.md'), path.join(repo, 'README.md'), path.join(repo, 'docs', 'design.md'),
+    ...readdirSync(plugin, { recursive: true }).filter((f) => !f.includes('node_modules')).map((f) => path.join(plugin, f)).filter((f) => /\.(md|mjs|ts|tsx|yaml|json|sh)$/.test(f))];
+  for (const f of swept) assert.doesNotMatch(read(f), /used unmodified/, path.relative(repo, f));
+  const frame = [...ownSkills().flatMap((d) => mdUnder(path.join(plugin, 'skills', d))), ...mdUnder(path.join(plugin, 'agents'))];
+  assert.ok(frame.some((f) => f.endsWith(path.join('wayfinder', 'SKILL.md'))) && frame.some((f) => f.endsWith('SPEC-EXTRAS.md')), 'the frame files are swept');
+  for (const f of frame) {
+    const text = read(f);
+    assert.doesNotMatch(text, /upstream file|\b[Uu]pstream's\b|per upstream\b/, path.relative(repo, f));
+    assert.doesNotMatch(text, /mattpocock-skills:/, path.relative(repo, f));
+  }
+  assert.match(read(plugin, 'skills', 'wayfinder', 'SKILL.md'), /the bundled `wayfinder`/);
+  assert.match(read(plugin, 'agents', 'researcher.md'), /forge-sdlc:research/);
+});
+
+test('ATTRIBUTION.md credits the bundle under MIT at its upstream base, at the root and identically in the plugin an install carries', () => {
+  const root = path.join(repo, 'ATTRIBUTION.md');
+  const shipped = path.join(plugin, 'ATTRIBUTION.md');
+  assert.ok(existsSync(root), 'ATTRIBUTION.md at the repository root');
+  assert.ok(existsSync(shipped), 'plugins/forge-sdlc/ATTRIBUTION.md, carried by an install');
+  const text = read(root);
+  assert.equal(read(shipped), text, 'the two copies are equal');
+  assert.match(text, /github\.com\/mattpocock\/skills/);
+  assert.match(text, /\bMIT\b/);
+  const bases = lockBases();
+  assert.ok(bases.length >= 1);
+  for (const base of bases) assert.ok(text.includes(base), `names the upstream base ${base}`);
+  assert.match(text, /UPSTREAM\.lock/, 'points at the lock for the set and its changes');
+  assert.match(text, /^Copyright \(c\) 2026 Matt Pocock$/m);
+  assert.match(text, /Permission is hereby granted, free of charge, to any person obtaining a copy/);
+  assert.match(text, /The above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software\./);
+  assert.match(text, /THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR/);
+});
