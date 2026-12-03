@@ -122,9 +122,9 @@ test("/forge agents lists every slot with its skill or disabled, the roster's ov
     expect(slots[0], surface).toBe('slots');
     expect(slots.slice(1), surface).toEqual([
       expect.stringMatching(/^implementer\.tdd +other-plugin:tdd$/),
-      expect.stringMatching(/^prototyper\.prototype +mattpocock-skills:prototype$/),
-      expect.stringMatching(/^grilling +mattpocock-skills:grilling$/),
-      expect.stringMatching(/^spec-writer\.codebase-design +mattpocock-skills:codebase-design$/),
+      expect.stringMatching(/^prototyper\.prototype +forge-sdlc:prototype$/),
+      expect.stringMatching(/^grilling +forge-sdlc:grilling$/),
+      expect.stringMatching(/^spec-writer\.codebase-design +forge-sdlc:codebase-design$/),
       expect.stringMatching(/^domain-modeling +disabled$/),
       expect.stringMatching(/^policy +writing-for-agents, house-style$/),
     ]);
@@ -139,7 +139,7 @@ test('a roster with no policy shows the policy slot as none', async ($, on) => {
   const ui = await mount($, 'terminal');
   const slots = textsUnder(await ui.drawn(), 'slots');
   expect(slots).toContainEqual(expect.stringMatching(/^policy +none$/));
-  expect(slots).toContainEqual(expect.stringMatching(/^implementer\.tdd +mattpocock-skills:tdd$/));
+  expect(slots).toContainEqual(expect.stringMatching(/^implementer\.tdd +forge-sdlc:tdd$/));
   await ui.unmount();
 });
 
@@ -176,7 +176,7 @@ test('a roster file that does not parse still shows the defaults it falls back t
   const ui = await mount($, 'terminal');
   const tree = await ui.drawn();
   expect(textsUnder(tree, 'agents').join('\n')).toMatch(/forge-sdlc:reviewer\n {2}claude-opus-5-5 · high\n/);
-  expect(textsUnder(tree, 'slots')).toContainEqual(expect.stringMatching(/^grilling +mattpocock-skills:grilling$/));
+  expect(textsUnder(tree, 'slots')).toContainEqual(expect.stringMatching(/^grilling +forge-sdlc:grilling$/));
   await ui.unmount();
 });
 

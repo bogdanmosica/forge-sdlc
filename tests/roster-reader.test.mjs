@@ -13,11 +13,11 @@ const yaml = (...lines) => lines.join('\n');
 const ROLES = ['researcher', 'prototyper', 'spec-writer', 'implementer', 'verifier', 'reviewer', 'merger'];
 const DEFAULT_ROLES = Object.fromEntries(ROLES.map((r) => [r, { agent: `forge-sdlc:${r}`, swapped: false }]));
 const DEFAULT_SLOTS = {
-  'implementer.tdd': 'mattpocock-skills:tdd',
-  'prototyper.prototype': 'mattpocock-skills:prototype',
-  grilling: 'mattpocock-skills:grilling',
-  'spec-writer.codebase-design': 'mattpocock-skills:codebase-design',
-  'domain-modeling': 'mattpocock-skills:domain-modeling',
+  'implementer.tdd': 'forge-sdlc:tdd',
+  'prototyper.prototype': 'forge-sdlc:prototype',
+  grilling: 'forge-sdlc:grilling',
+  'spec-writer.codebase-design': 'forge-sdlc:codebase-design',
+  'domain-modeling': 'forge-sdlc:domain-modeling',
 };
 const DEFAULT_WORKFLOW = {
   policy: 'attended',

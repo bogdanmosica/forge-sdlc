@@ -34,11 +34,11 @@ function line(dir, slot) {
 
 test('without forge.yaml each slot prints its default skill and policy prints none', () => {
   const { dir } = rosterHost();
-  assert.equal(line(dir, 'implementer.tdd'), 'mattpocock-skills:tdd');
-  assert.equal(line(dir, 'prototyper.prototype'), 'mattpocock-skills:prototype');
-  assert.equal(line(dir, 'grilling'), 'mattpocock-skills:grilling');
-  assert.equal(line(dir, 'spec-writer.codebase-design'), 'mattpocock-skills:codebase-design');
-  assert.equal(line(dir, 'domain-modeling'), 'mattpocock-skills:domain-modeling');
+  assert.equal(line(dir, 'implementer.tdd'), 'forge-sdlc:tdd');
+  assert.equal(line(dir, 'prototyper.prototype'), 'forge-sdlc:prototype');
+  assert.equal(line(dir, 'grilling'), 'forge-sdlc:grilling');
+  assert.equal(line(dir, 'spec-writer.codebase-design'), 'forge-sdlc:codebase-design');
+  assert.equal(line(dir, 'domain-modeling'), 'forge-sdlc:domain-modeling');
   assert.equal(line(dir, 'policy'), 'none');
 });
 
@@ -55,7 +55,7 @@ test('a forge.yaml slot prints its skill, an optional slot disabled prints disab
   });
   assert.equal(line(dir, 'implementer.tdd'), 'other-plugin:tdd');
   assert.equal(line(dir, 'domain-modeling'), 'disabled');
-  assert.equal(line(dir, 'grilling'), 'mattpocock-skills:grilling');
+  assert.equal(line(dir, 'grilling'), 'forge-sdlc:grilling');
   assert.equal(line(dir, 'policy'), 'writing-for-agents,my-plugin:security');
 });
 
@@ -91,9 +91,9 @@ test('the JSON form carries the resolved roster and every problem', () => {
   assert.equal(r.enforce, 'off');
   assert.deepEqual(r.roles.reviewer, { agent: 'my-plugin:reviewer', effort: 'medium', swapped: true });
   assert.deepEqual(r.roles.implementer, { agent: 'forge-sdlc:implementer', swapped: false });
-  assert.equal(r.slots.grilling, 'mattpocock-skills:grilling', 'a required slot keeps its default');
+  assert.equal(r.slots.grilling, 'forge-sdlc:grilling', 'a required slot keeps its default');
   assert.equal(r.slots['spec-writer.codebase-design'], 'disabled');
-  assert.deepEqual(r.problems, ['roster: slots.grilling is required and cannot be disabled; mattpocock-skills:grilling kept']);
+  assert.deepEqual(r.problems, ['roster: slots.grilling is required and cannot be disabled; forge-sdlc:grilling kept']);
 });
 
 test('the JSON form without forge.yaml is the defaults with no problems', () => {
@@ -103,7 +103,7 @@ test('the JSON form without forge.yaml is the defaults with no problems', () => 
   assert.deepEqual(r.policy, []);
   assert.deepEqual(r.problems, []);
   assert.equal(r.roles.merger.agent, 'forge-sdlc:merger');
-  assert.equal(r.slots['implementer.tdd'], 'mattpocock-skills:tdd');
+  assert.equal(r.slots['implementer.tdd'], 'forge-sdlc:tdd');
 });
 
 test('exit 2 with the usage on stderr and nothing on stdout for an unknown slot, a missing --project, or extra words', () => {

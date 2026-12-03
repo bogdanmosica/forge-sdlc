@@ -18,7 +18,7 @@ Done when the idea is in hand, the config printed and the upstream file read.
 
 ## 2. Name the Destination
 
-Upstream's `Chart the map` step 1, through the `grilling` slot's skill (default `mattpocock-skills:grilling`, printed by `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" grilling --project .`) and the `domain-modeling` slot's (default `mattpocock-skills:domain-modeling`, printed by `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" domain-modeling --project .`), per the [slot rule](../build/ROLES.md#slots): the human answers every question themselves. The **Destination** is written under the playbook's intent headings, so it becomes the intent later without a rewrite:
+Upstream's `Chart the map` step 1, through the `grilling` slot's skill (default `forge-sdlc:grilling`, printed by `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" grilling --project .`) and the `domain-modeling` slot's (default `forge-sdlc:domain-modeling`, printed by `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" domain-modeling --project .`), per the [slot rule](../build/ROLES.md#slots): the human answers every question themselves. The **Destination** is written under the playbook's intent headings, so it becomes the intent later without a rewrite:
 
 ```markdown
 ## Destination

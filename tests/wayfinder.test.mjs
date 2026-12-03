@@ -49,8 +49,8 @@ test('the four ticket types and who resolves each', () => {
   for (const type of ['grilling', 'research', 'prototype', 'task']) {
     assert.match(skill, new RegExp(`wayfinder:${type}`), type);
   }
-  assert.match(skill, /mattpocock-skills:grilling/);
-  assert.match(skill, /mattpocock-skills:domain-modeling/);
+  assert.match(skill, /forge-sdlc:grilling/);
+  assert.match(skill, /forge-sdlc:domain-modeling/);
   assert.match(skill, /forge-sdlc:researcher/);
   assert.match(skill, /forge-sdlc:prototyper/);
   assert.match(skill, /HITL/);
@@ -180,7 +180,7 @@ test('prototyper: Opus, high, worktree isolation, everything but Agent, throwawa
   assert.match(fm, /^isolation: worktree$/m);
   assert.match(fm, /^disallowedTools: Agent$/m);
   assert.doesNotMatch(fm, /^tools:/m);
-  assert.match(a, /mattpocock-skills:prototype/);
+  assert.match(a, /forge-sdlc:prototype/);
   assert.match(a, /throwaway/i);
   assert.match(a, /verdict/);
 });

@@ -50,11 +50,11 @@ export const ROLES = ['researcher', 'prototyper', 'spec-writer', 'implementer', 
 
 // Each slot's default skill, and whether `disabled` may replace it.
 const SLOTS = {
-  'implementer.tdd': { skill: 'mattpocock-skills:tdd', required: true },
-  'prototyper.prototype': { skill: 'mattpocock-skills:prototype', required: true },
-  grilling: { skill: 'mattpocock-skills:grilling', required: true },
-  'spec-writer.codebase-design': { skill: 'mattpocock-skills:codebase-design', required: false },
-  'domain-modeling': { skill: 'mattpocock-skills:domain-modeling', required: false },
+  'implementer.tdd': { skill: 'forge-sdlc:tdd', required: true },
+  'prototyper.prototype': { skill: 'forge-sdlc:prototype', required: true },
+  grilling: { skill: 'forge-sdlc:grilling', required: true },
+  'spec-writer.codebase-design': { skill: 'forge-sdlc:codebase-design', required: false },
+  'domain-modeling': { skill: 'forge-sdlc:domain-modeling', required: false },
 };
 export const SLOT_NAMES = [...Object.keys(SLOTS), 'policy'];
 
