@@ -57,7 +57,7 @@ export type Seat = {
   runs: { argv: string[]; cwd?: string }[]; // every process the mod ran, in order
   hostDir: string; // what `node <plugin root>/bin/host-dir.mjs` prints; '' exits 2, as outside a repository
   reads: string[]; // every path the mod read, as it asked for it
-  settings: Partial<Record<SettingsSource, Record<string, unknown>>>; // each settings source's file, as $.settings.read answers it
+  settings: Partial<Record<SettingsSource, Record<string, unknown> | Error>>; // each settings source's file, as $.settings.read answers it; an Error is thrown, as a denied or unreadable source
 };
 
 // The bundled `handoff` skill as the plugin ships it (upstream/handoff/SKILL.md, from v1.3.1).
@@ -235,14 +235,21 @@ export function seat(on: On, overrides: Partial<Seat> = {}): Seat {
   // The settings files by source; with no source, the engine's merge (an object
   // merged key by key, a later source winning). A source with no file answers {}.
   on('settings.read', ($, e) => {
-    if (e.source) return { value: s.settings[e.source] ?? {} };
+    if (e.source) {
+      const file = s.settings[e.source];
+      if (file instanceof Error) throw file;
+      return { value: file ?? {} };
+    }
     const merged: Record<string, unknown> = {};
-    for (const source of ['user', 'project', 'local', 'flag', 'policy'] as const)
-      for (const [key, value] of Object.entries(s.settings[source] ?? {}))
+    for (const source of ['user', 'project', 'local', 'flag', 'policy'] as const) {
+      const file = s.settings[source];
+      if (file instanceof Error) continue;
+      for (const [key, value] of Object.entries(file ?? {}))
         merged[key] =
           value && typeof value === 'object' && !Array.isArray(value)
             ? { ...(merged[key] as object | undefined), ...value }
             : value;
+    }
     return { value: merged };
   });
   // Git answers only what a test lists in `git`; otherwise no git beneath, so the

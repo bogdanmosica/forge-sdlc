@@ -473,6 +473,32 @@ test('enabled in user settings from another marketplace, the line names that plu
   await ui.unmount();
 });
 
+test('a settings source that cannot be read says nothing for its scope, and the other scopes still draw their line', async ($, on) => {
+  const clock = mock.clock(on);
+  seatHandoff(on, {
+    settings: {
+      user: { enabledPlugins: { [OFFICIAL]: true } },
+      project: new Error('denied'),
+    },
+  });
+  await start($, clock);
+  const ui = await band($);
+  const second = textsUnder(await ui.drawn(), 'figures-2').join('');
+  expect(uninstallLines(second)).toEqual([`claude plugin uninstall ${OFFICIAL} --scope user`]);
+  await ui.unmount();
+});
+
+test('a plugin key carrying shell characters names no command: the band copies only a plain marketplace name', async ($, on) => {
+  const clock = mock.clock(on);
+  seatHandoff(on, {
+    settings: { project: { enabledPlugins: { 'mattpocock-skills@x;touch pwned': true, 'mattpocock-skills@x$(id)': true } } },
+  });
+  await start($, clock);
+  const ui = await band($);
+  expect(JSON.stringify(await ui.drawn())).not.toContain('uninstall');
+  await ui.unmount();
+});
+
 test('no uninstall line when mattpocock-skills is absent or set false', async ($, on) => {
   const clock = mock.clock(on);
   seatHandoff(on, {

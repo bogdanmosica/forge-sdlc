@@ -12,6 +12,7 @@ import { parseLock, readLock, skillFile } from '../plugins/forge-sdlc/bin/upstre
 import { plugin } from './support/upstream.mjs';
 
 const lock = readLock();
+const lockText = readFileSync(path.join(plugin, 'UPSTREAM.lock'), 'utf8');
 const entries = Object.entries(lock.skills);
 const dirs = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name) : []);
 
@@ -68,6 +69,17 @@ test("every bundled skill's frontmatter name equals its folder", () => {
     const text = readFileSync(path.join(plugin, folder, name, 'SKILL.md'), 'utf8');
     assert.equal(frontmatterName(text), name, `${folder}/${name}/SKILL.md`);
   }
+});
+
+// The band's handoff prompt (hooks/run-band.tsx handoffPromptOf) strips two texts of the bundled
+// handoff: the save-location sentence of its first paragraph and its arguments paragraph. The lock
+// lists no headings for handoff (its reader takes the whole body), so this holds the two in place.
+test('the bundled handoff carries the save sentence and the arguments paragraph the band strips', () => {
+  const body = readFileSync(path.join(plugin, 'upstream', 'handoff', 'SKILL.md'), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
+  const paragraphs = body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  assert.match(paragraphs[0], /\sSave to the temporary directory\b[^.]*\.$/, 'the first paragraph ends on the save sentence');
+  assert.equal(paragraphs.filter((p) => /^If the user passed arguments\b/.test(p)).length, 1, 'one arguments paragraph');
+  assert.match(lockText, /^# .*handoff.*Save to the temporary directory.*If the user passed arguments/m, 'UPSTREAM.lock names the two texts the band strips');
 });
 
 /** skill-path run from an empty dir with an empty config dir: no install anywhere in reach. */
