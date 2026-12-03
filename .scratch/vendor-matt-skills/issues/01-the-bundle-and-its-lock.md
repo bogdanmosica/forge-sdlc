@@ -1,7 +1,7 @@
 # vendor-matt-skills-01: The bundle and its lock
 
 Labels: ready-for-agent
-Status: open
+Status: resolved
 Blocked by: none
 Spec: `docs/efforts/vendor-matt-skills/spec.md`
 
@@ -24,3 +24,7 @@ env -u MATTPOCOCK_SKILLS_ROOT node --test tests/upstream.test.mjs tests/wayfinde
 ```
 
 The bundle-against-lock tests and the stage comparisons pass with no upstream install in reach, and no skip on `MATTPOCOCK_SKILLS_ROOT` remains.
+
+## Comments
+
+- clean: review record .forge/review/vendor-matt-skills-01.md, merged 508d684 into feat/vendor-matt-skills.
