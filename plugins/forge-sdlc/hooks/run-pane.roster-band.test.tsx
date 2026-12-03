@@ -59,6 +59,23 @@ test('## Routing bullets and ## Policy skills are toasted as deprecated, each na
   expect(s.toasts).toHaveLength(count);
 });
 
+test("a shipped mattpocock-skills:<name> the roster names is read as forge-sdlc:<name>, its deprecation toasted once and kept in the band", async ($, on) => {
+  const clock = mock.clock(on);
+  const s = seat(on, {
+    files: {
+      [HOST_CONFIG]: forgeConfig(),
+      [ROSTER]: 'version: 1\nslots:\n  implementer.tdd: mattpocock-skills:tdd\n  grilling: mattpocock-skills:grill-me\n',
+      'UPSTREAM.lock': 'repo: github.com/mattpocock/skills\npr: wrapped v1.3.1@abc skills/engineering/pr\ntdd: shipped v1.3.1@abc skills/engineering/tdd\n',
+    },
+  });
+  await start($, clock);
+  await clock.advance(5000);
+  const line = 'roster: slots.implementer.tdd "mattpocock-skills:tdd" is deprecated; read as forge-sdlc:tdd until 0.11.0, write forge-sdlc:tdd instead';
+  expect(s.toasts.filter((t) => t.includes('mattpocock-skills'))).toEqual([`forge-sdlc: ${line}`]);
+  expect(await band($)).toContain(line);
+  expect(await band($)).not.toContain('grill-me');
+});
+
 test('an empty ## Routing and ## Policy skills of none say nothing', async ($, on) => {
   const clock = mock.clock(on);
   const s = seat(on, {

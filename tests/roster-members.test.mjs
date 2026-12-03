@@ -56,7 +56,7 @@ test('spec step 1: resolves the codebase-design slot and policy through the rost
   for (const slot of ['spec-writer.codebase-design', 'policy']) {
     assert.equal(commandsFor(step1, slot).length, 1, `one roster command for ${slot} in step 1`);
   }
-  assert.ok(step1.includes('`mattpocock-skills:codebase-design`'), 'names the default skill');
+  assert.ok(step1.includes('`forge-sdlc:codebase-design`'), 'names the default skill');
   assert.ok(step1.includes('](../build/ROLES.md#slots)'), 'points at the slot rule');
   assert.match(step1, /Done when [^\n]*codebase-design/, 'the step holds the slot before it is done');
 });
@@ -86,7 +86,7 @@ test('spec: the commands as written print the roster\'s slot and policy, from th
 
 test('spec: without forge.yaml the commands print the default skill and fall back to ## Policy skills', () => {
   const dir = fixture({ tail: POLICY_MD });
-  assert.equal(run(commandsFor(SPEC, 'spec-writer.codebase-design')[0], dir), 'mattpocock-skills:codebase-design');
+  assert.equal(run(commandsFor(SPEC, 'spec-writer.codebase-design')[0], dir), 'forge-sdlc:codebase-design');
   assert.equal(run(commandsFor(SPEC, 'policy')[0], dir), 'legacy-policy');
   assert.equal(run(commandsFor(SPEC, 'policy')[0], fixture()), 'none');
 });
@@ -105,8 +105,8 @@ test('spec-writer step 3: calls the skill the slot line names, or skips the call
   assert.ok(step3);
   assert.match(step3, /`spec-writer\.codebase-design`/);
   assert.match(step3, /skip[^\n]*`disabled`/i);
-  assert.match(step3, /default `mattpocock-skills:codebase-design`/, 'names the default, so the text tests keep holding');
-  assert.doesNotMatch(step3, /call `mattpocock-skills:codebase-design` through the Skill tool/, 'no unconditional call of the default');
+  assert.match(step3, /default `forge-sdlc:codebase-design`/, 'names the default, so the text tests keep holding');
+  assert.doesNotMatch(step3, /call `forge-sdlc:codebase-design` through the Skill tool/, 'no unconditional call of the default');
   assert.match(step3, /Done when /, 'a skipped call keeps its own completion criterion');
 });
 

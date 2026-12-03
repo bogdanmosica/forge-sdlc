@@ -106,3 +106,38 @@ test('docs/contracts.md: Names rows for the roster file and bin/roster.mjs', () 
   assert.match(contracts, /^\| Roster \| `docs\/agents\/forge\.yaml`/m);
   assert.match(contracts, /^\| Slot skill \| `node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/roster\.mjs" <slot> --project <host>`/m);
 });
+
+test('the slot defaults read forge-sdlc:<name> in ROUTING.md, ROLES.md and the agents, and no slot default names mattpocock-skills', () => {
+  const routing = read(plugin, 'hooks', 'ROUTING.md');
+  const roles = read(plugin, 'skills', 'build', 'ROLES.md');
+  for (const skill of ['tdd', 'prototype', 'grilling', 'codebase-design', 'domain-modeling']) {
+    assert.match(routing, new RegExp(`\`forge-sdlc:${skill}\``), `ROUTING.md: ${skill}`);
+    assert.match(roles, new RegExp(`\\| \`forge-sdlc:${skill}\` \\|`), `ROLES.md: ${skill}`);
+  }
+  assert.match(read(plugin, 'agents', 'implementer.md'), /default `forge-sdlc:tdd`/);
+  assert.match(read(plugin, 'agents', 'prototyper.md'), /default `forge-sdlc:prototype`/);
+  assert.match(read(plugin, 'agents', 'spec-writer.md'), /default `forge-sdlc:codebase-design`/);
+  for (const [name, text] of [['ROUTING.md', routing], ['ROLES.md', roles]])
+    assert.doesNotMatch(text, /default[^\n]{0,3}`mattpocock-skills:/, name);
+});
+
+test('ROUTING.md: the mattpocock-skills alias until 0.11.0, and enforcement passes forge\'s own skills only', () => {
+  const doc = read(plugin, 'hooks', 'ROUTING.md');
+  const deprecated = doc.split(/^## Deprecated$/m)[1].split(/^## /m)[0];
+  // the roster's own words, so the reference quotes what the band shows
+  assert.match(deprecated, /roster: slots\.implementer\.tdd "mattpocock-skills:tdd" is deprecated; read as forge-sdlc:tdd until 0\.11\.0, write forge-sdlc:tdd instead/);
+  assert.match(deprecated, /slots\.policy[^\n]*allow\.skills|allow\.skills[^\n]*slots\.policy/, 'the alias covers slots.policy and allow.skills');
+  assert.match(deprecated, /UPSTREAM\.lock/, 'only a skill the lock ships is aliased');
+  const enforcement = doc.split(/^## Enforcement$/m)[1].split(/^## /m)[0];
+  assert.doesNotMatch(enforcement, /any `forge-sdlc:\*` skill/);
+  assert.match(enforcement, /shipped/, 'a shipped skill passes only when the roster accounts for it');
+});
+
+test('README and design.md: the roster-guard rows pass forge\'s own skills, not any forge-sdlc:* skill', () => {
+  const rows = [read(repo, 'README.md'), read(repo, 'docs', 'design.md')].map((t) => t.split('\n').find((l) => l.startsWith('| roster-guard |')));
+  for (const row of rows) {
+    assert.ok(row);
+    assert.doesNotMatch(row, /any `forge-sdlc:\*` skill|`forge-sdlc:\*` skill or/);
+    assert.match(row, /shipped/);
+  }
+});

@@ -13,11 +13,11 @@ const yaml = (...lines) => lines.join('\n');
 const ROLES = ['researcher', 'prototyper', 'spec-writer', 'implementer', 'verifier', 'reviewer', 'merger'];
 const DEFAULT_ROLES = Object.fromEntries(ROLES.map((r) => [r, { agent: `forge-sdlc:${r}`, swapped: false }]));
 const DEFAULT_SLOTS = {
-  'implementer.tdd': 'mattpocock-skills:tdd',
-  'prototyper.prototype': 'mattpocock-skills:prototype',
-  grilling: 'mattpocock-skills:grilling',
-  'spec-writer.codebase-design': 'mattpocock-skills:codebase-design',
-  'domain-modeling': 'mattpocock-skills:domain-modeling',
+  'implementer.tdd': 'forge-sdlc:tdd',
+  'prototyper.prototype': 'forge-sdlc:prototype',
+  grilling: 'forge-sdlc:grilling',
+  'spec-writer.codebase-design': 'forge-sdlc:codebase-design',
+  'domain-modeling': 'forge-sdlc:domain-modeling',
 };
 const DEFAULT_WORKFLOW = {
   policy: 'attended',
@@ -476,4 +476,67 @@ test('resolveRoster never throws, whatever it is handed', () => {
     ['version: 1', { routing: { 'model.reviewer': null }, 'policy-skills': null }],
   ])
     assert.doesNotThrow(() => resolveRoster(/** @type {any} */ (text), /** @type {any} */ (config)));
+});
+
+// The bundle's shipped skills as UPSTREAM.lock lists them; callers hand them in (the reader reads no file).
+const SHIPPED = { shipped: ['tdd', 'prototype', 'grilling', 'domain-modeling', 'codebase-design', 'research', 'diagnosing-bugs', 'writing-for-agents'] };
+
+test('a shipped mattpocock-skills:<name> in a slot reads as forge-sdlc:<name>, with one deprecation problem each', () => {
+  const r = resolveRoster(
+    yaml('version: 1', 'slots:', '  implementer.tdd: mattpocock-skills:tdd', '  domain-modeling: mattpocock-skills:domain-modeling'),
+    undefined,
+    SHIPPED,
+  );
+  assert.equal(r.slots['implementer.tdd'], 'forge-sdlc:tdd');
+  assert.equal(r.slots['domain-modeling'], 'forge-sdlc:domain-modeling');
+  assert.deepEqual(r.problems, [
+    'roster: slots.implementer.tdd "mattpocock-skills:tdd" is deprecated; read as forge-sdlc:tdd until 0.11.0, write forge-sdlc:tdd instead',
+    'roster: slots.domain-modeling "mattpocock-skills:domain-modeling" is deprecated; read as forge-sdlc:domain-modeling until 0.11.0, write forge-sdlc:domain-modeling instead',
+  ]);
+});
+
+test('a shipped mattpocock-skills:<name> in slots.policy or allow.skills is aliased the same way, one problem per value', () => {
+  const r = resolveRoster(
+    yaml('version: 1', 'slots:', '  policy: [mattpocock-skills:writing-for-agents, house:rules]', 'allow:', '  skills: [mattpocock-skills:research, util:fmt]'),
+    undefined,
+    SHIPPED,
+  );
+  assert.deepEqual(r.policy, ['forge-sdlc:writing-for-agents', 'house:rules']);
+  assert.deepEqual(r.allow.skills, ['forge-sdlc:research', 'util:fmt']);
+  assert.deepEqual(r.problems, [
+    'roster: slots.policy "mattpocock-skills:writing-for-agents" is deprecated; read as forge-sdlc:writing-for-agents until 0.11.0, write forge-sdlc:writing-for-agents instead',
+    'roster: allow.skills "mattpocock-skills:research" is deprecated; read as forge-sdlc:research until 0.11.0, write forge-sdlc:research instead',
+  ]);
+});
+
+test('a mattpocock-skills:<name> the bundle does not ship is left as written, with no problem', () => {
+  const r = resolveRoster(
+    yaml('version: 1', 'slots:', '  grilling: mattpocock-skills:grill-me', '  policy: [mattpocock-skills:pr]', 'allow:', '  skills: [mattpocock-skills:handoff]'),
+    undefined,
+    SHIPPED,
+  );
+  assert.equal(r.slots.grilling, 'mattpocock-skills:grill-me');
+  assert.deepEqual(r.policy, ['mattpocock-skills:pr']);
+  assert.deepEqual(r.allow.skills, ['mattpocock-skills:handoff']);
+  assert.deepEqual(r.problems, []);
+});
+
+test('the deprecated ## Policy skills is aliased too, with or without forge.yaml', () => {
+  const config = parseForgeConfig(['## Policy skills', '- skills: mattpocock-skills:writing-for-agents', ''].join('\n'));
+  for (const text of [undefined, 'version: 1']) {
+    const r = resolveRoster(text, config, SHIPPED);
+    assert.deepEqual(r.policy, ['forge-sdlc:writing-for-agents'], String(text));
+    assert.ok(
+      r.problems.includes(
+        '## Policy skills: "mattpocock-skills:writing-for-agents" is deprecated; read as forge-sdlc:writing-for-agents until 0.11.0, write forge-sdlc:writing-for-agents instead',
+      ),
+      JSON.stringify(r.problems),
+    );
+  }
+});
+
+test('without the shipped names nothing is aliased', () => {
+  const r = resolveRoster(yaml('version: 1', 'slots:', '  implementer.tdd: mattpocock-skills:tdd'), undefined);
+  assert.equal(r.slots['implementer.tdd'], 'mattpocock-skills:tdd');
+  assert.deepEqual(r.problems, []);
 });

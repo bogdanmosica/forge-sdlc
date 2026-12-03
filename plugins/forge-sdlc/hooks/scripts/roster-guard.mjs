@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PLUGIN, ROLES } from '../roster.mjs';
-import { HOST_CONFIG, ROSTER_FILE, allow, deny, hostDirOf, readRoster, run } from './lib.mjs';
+import { HOST_CONFIG, ROSTER_FILE, allow, deny, hostDirOf, readRoster, run, shippedSkills } from './lib.mjs';
 
 /** The fixed reasons: they name the file and the keys, never the value the call used. */
 export const AGENT_REASON =
@@ -56,10 +56,16 @@ const rosterSkills = (roster) => [
   ...roster.allow.skills,
 ];
 
-/** A Skill call's decision: the loop's own `forge-sdlc:*` skills always pass; a malformed input is denied. */
+/**
+ * Whether a skill is one of forge's own: `forge-sdlc:<name>` with a name UPSTREAM.lock does not list as
+ * shipped. A shipped skill (Matt's procedure bundled as `forge-sdlc:<name>`) is judged like any other.
+ */
+const forgesOwn = (skill) => skill.startsWith(`${PLUGIN}:`) && !shippedSkills().includes(skill.slice(PLUGIN.length + 1));
+
+/** A Skill call's decision: the loop's own skills always pass; a malformed input is denied. */
 function skillDecision(input, roster) {
   const skill = nameIn(input, 'skill');
-  const passes = skill && (skill.startsWith(`${PLUGIN}:`) || accounted(skill, rosterSkills(roster)));
+  const passes = skill && (forgesOwn(skill) || accounted(skill, rosterSkills(roster)));
   return passes ? allow() : deny(SKILL_REASON);
 }
 
