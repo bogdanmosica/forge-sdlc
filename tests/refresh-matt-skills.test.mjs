@@ -286,3 +286,25 @@ test('a file forge removed stays removed and is reported skipped when upstream c
   assert.equal(existsSync(path.join(f.plugin, 'upstream/alpha/SKILL.md')), false);
   assert.match(r.stdout, /^skipped: plugins\/forge-sdlc\/upstream\/alpha\/SKILL\.md \(removed by forge, changed upstream\)$/m);
 });
+
+test('a lock entry whose name has no trailing colon exits 2 and writes nothing, never a merge left on a stale base', () => {
+  const f = fixture();
+  relock(f, { entry: `beta shipped v1.0.0@${f.base} skills/productivity/beta` });
+  refusesUntouched(f, ['v1.1.0'], /UPSTREAM\.lock.*colon/, 'no colon after the name');
+});
+
+test('a lock that lists a name twice exits 2 and writes nothing', () => {
+  const f = fixture();
+  for (const kind of ['shipped', 'wrapped']) {
+    relock(f, { entry: `beta: shipped v1.0.0@${f.base} skills/productivity/beta`, extra: [`beta: ${kind} v1.0.0@${f.base} skills/productivity/beta`] });
+    refusesUntouched(f, ['v1.1.0'], /UPSTREAM\.lock.*beta.*twice/, `beta twice, the second ${kind}`);
+  }
+});
+
+test('a lock entry whose line the base rewrite does not find exactly once exits 2 and writes nothing', () => {
+  const f = fixture();
+  // awk reads a backslash escape in a -v value, so this name's line is never matched by the rewrite.
+  relock(f, { extra: [`gam\\ta: shipped v1.0.0@${f.base} skills/productivity/beta`] });
+  refusesUntouched(f, ['v1.1.0'], /UPSTREAM\.lock.*once/, 'a name the rewrite cannot match');
+  assert.equal(existsSync(path.join(f.plugin, 'skills', 'gam\\ta')), false, 'no folder for it');
+});
