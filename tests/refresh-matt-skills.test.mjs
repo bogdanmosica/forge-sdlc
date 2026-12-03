@@ -178,3 +178,15 @@ test('an overlapping edit leaves conflict markers and exits 1 with the conflicte
   assert.match(read(f, 'UPSTREAM.lock'), new RegExp(`^beta: shipped v1\\.1\\.0@${f.target} `, 'm'), 'the base moves even with conflicts');
   assert.equal(git(f.repo, 'rev-parse', 'HEAD'), head, 'no commit');
 });
+
+test('a file added upstream is added; removed and unedited is removed; removed but edited by forge is kept and reported', () => {
+  const f = fixture();
+  const r = refresh(f, ['v1.1.0']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(f, 'upstream/alpha/new.md'), 'added upstream\n');
+  assert.equal(existsSync(path.join(f.plugin, 'upstream/alpha/gone.md')), false);
+  assert.equal(read(f, 'upstream/alpha/kept.md'), 'removed upstream, edited by forge, and forge kept it\n');
+  assert.match(r.stdout, /^added: plugins\/forge-sdlc\/upstream\/alpha\/new\.md$/m);
+  assert.match(r.stdout, /^removed: plugins\/forge-sdlc\/upstream\/alpha\/gone\.md$/m);
+  assert.match(r.stdout, /^kept: plugins\/forge-sdlc\/upstream\/alpha\/kept\.md \(removed upstream, edited by forge\)$/m);
+});
