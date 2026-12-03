@@ -73,9 +73,9 @@ A **slot** is a named point where a role or stage calls a skill. The rule, the s
 
 | Slot | Default skill | Kind | Call site |
 | --- | --- | --- | --- |
-| `implementer.tdd` | `mattpocock-skills:tdd` | required | the implementer's Build step |
-| `prototyper.prototype` | `mattpocock-skills:prototype` | required | the prototyper's Build the prototype step |
-| `grilling` | `mattpocock-skills:grilling` | required | wayfinder's Destination and grilling tickets; intent's grilling |
-| `spec-writer.codebase-design` | `mattpocock-skills:codebase-design` | optional | the spec-writer's Explore step, resolved by the spec skill |
-| `domain-modeling` | `mattpocock-skills:domain-modeling` | optional | beside `grilling` in wayfinder and intent |
+| `implementer.tdd` | `forge-sdlc:tdd` | required | the implementer's Build step |
+| `prototyper.prototype` | `forge-sdlc:prototype` | required | the prototyper's Build the prototype step |
+| `grilling` | `forge-sdlc:grilling` | required | wayfinder's Destination and grilling tickets; intent's grilling |
+| `spec-writer.codebase-design` | `forge-sdlc:codebase-design` | optional | the spec-writer's Explore step, resolved by the spec skill |
+| `domain-modeling` | `forge-sdlc:domain-modeling` | optional | beside `grilling` in wayfinder and intent |
 | `policy` | none, or the deprecated `## Policy skills` of `docs/agents/forge.md` | optional list | the spec-writer's policy step and the reviewer's Bugs and security axis |

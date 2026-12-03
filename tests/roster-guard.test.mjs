@@ -94,7 +94,7 @@ test('under enforcement an Agent call with no type reads as general-purpose', ()
   passes(check(agentCall(rosterHost(enforced('allow:', '  agents: [general-purpose]')), undefined)));
 });
 
-test('under enforcement a Skill call passes for a slot skill, a policy entry, a forge-sdlc skill or allow.skills', () => {
+test("under enforcement a Skill call passes for a slot skill, a policy entry, one of forge's own skills or allow.skills", () => {
   const dir = rosterHost(
     enforced(
       'slots:',
@@ -106,13 +106,32 @@ test('under enforcement a Skill call passes for a slot skill, a policy entry, a 
     ),
   );
   passes(check(skillCall(dir, 'other-plugin:tdd')));
-  passes(check(skillCall(dir, 'mattpocock-skills:grilling')));
+  passes(check(skillCall(dir, 'forge-sdlc:grilling')), 'a shipped skill a slot still names');
   passes(check(skillCall(dir, 'house-style:writing-rules')));
-  passes(check(skillCall(dir, 'forge-sdlc:spec')));
+  passes(check(skillCall(dir, 'forge-sdlc:spec')), "forge's own skill");
+  passes(check(skillCall(dir, 'forge-sdlc:build')), "forge's own skill");
   passes(check(skillCall(dir, 'util:format')));
-  denied(check(skillCall(dir, 'mattpocock-skills:tdd')), 'a swapped-out slot default');
-  denied(check(skillCall(dir, 'mattpocock-skills:domain-modeling')), 'a disabled slot');
+  denied(check(skillCall(dir, 'forge-sdlc:tdd')), 'a swapped-out shipped slot default');
+  denied(check(skillCall(dir, 'forge-sdlc:domain-modeling')), 'a shipped skill whose slot is disabled');
+  denied(check(skillCall(dir, 'forge-sdlc:research')), 'a shipped skill no slot names');
+  denied(check(skillCall(dir, 'mattpocock-skills:grilling')), 'the official plugin is no longer a slot default');
   denied(check(skillCall(dir, 'disabled')), 'the disabled marker is no skill');
+});
+
+test('under enforcement a shipped skill passes once the roster lists it under allow.skills or slots.policy', () => {
+  const dir = rosterHost(enforced('slots:', '  domain-modeling: disabled', '  policy: [forge-sdlc:writing-for-agents]', 'allow:', '  skills: [forge-sdlc:research, diagnosing-bugs]'));
+  passes(check(skillCall(dir, 'forge-sdlc:writing-for-agents')));
+  passes(check(skillCall(dir, 'forge-sdlc:research')));
+  passes(check(skillCall(dir, 'forge-sdlc:diagnosing-bugs')), 'a bare entry matches the shipped name');
+  denied(check(skillCall(dir, 'forge-sdlc:domain-modeling')));
+});
+
+test('under enforcement an aliased mattpocock-skills:<name> accounts for the shipped forge-sdlc:<name>', () => {
+  const dir = rosterHost(enforced('slots:', '  domain-modeling: mattpocock-skills:domain-modeling', 'allow:', '  skills: [mattpocock-skills:research]'));
+  passes(check(skillCall(dir, 'forge-sdlc:domain-modeling')));
+  passes(check(skillCall(dir, 'forge-sdlc:research')));
+  denied(check(skillCall(dir, 'mattpocock-skills:research')), 'the old name itself is no longer accounted for');
+  denied(check(skillCall(dir, 'forge-sdlc:diagnosing-bugs')));
 });
 
 test('a qualified entry matches exactly, a bare entry with or without any plugin prefix', () => {
@@ -136,7 +155,7 @@ test('the lead and a member are held alike: agent_id is not consulted', () => {
   denied(check(agentCall(dir, 'Explore')));
   denied(check(agentCall(dir, 'Explore', member)));
   denied(check(skillCall(dir, 'some-plugin:unrelated', member)));
-  passes(check(skillCall(dir, 'mattpocock-skills:tdd', member)));
+  passes(check(skillCall(dir, 'forge-sdlc:tdd', member)));
 });
 
 test('enforcement holds when enforce: true parses beside bad entries (fail closed)', () => {

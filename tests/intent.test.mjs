@@ -32,8 +32,8 @@ test('needs the committed map, else points at wayfinder', () => {
 });
 
 test('grills the five Destination headings through the upstream skills, the human answering', () => {
-  assert.match(skill, /mattpocock-skills:grilling/);
-  assert.match(skill, /mattpocock-skills:domain-modeling/);
+  assert.match(skill, /forge-sdlc:grilling/);
+  assert.match(skill, /forge-sdlc:domain-modeling/);
   for (const h of ['Problem', 'Outcome', 'Users', 'Constraints', 'Open questions']) assert.match(skill, new RegExp(h), h);
   assert.match(skill, /## Destination/);
   assert.match(skill, /human answers/);
