@@ -81,3 +81,48 @@ test('docs/design.md: no dependency, tripwire hook or upstream suite left, and t
   assert.match(twelve, /\*skills\*/);
   assert.match(decision(twelve, 'skill baseline') ?? '', /-base[^\n]*\]\(adr\/0029-/);
 });
+
+const lockNames = () => read(plugin, 'UPSTREAM.lock').split('\n').map((l) => /^([a-z][a-z-]*): (wrapped|shipped) /.exec(l)?.[1]).filter(Boolean);
+
+test('CLAUDE.md: the skills are forge\'s own copies edited against evals, the lock holds the set, and no line lists it', () => {
+  const claude = read(repo, 'CLAUDE.md');
+  assert.doesNotMatch(claude, /used unmodified|MATTPOCOCK_SKILLS_ROOT|--check|hidden-commands\.ts|install cache|loads every case for free/);
+  const convention = claude.split('\n').find((l) => l.startsWith('- ') && /bundled skills/.test(l) && /UPSTREAM\.lock/.test(l));
+  assert.ok(convention, 'a Conventions line on the bundled skills pointing at UPSTREAM.lock');
+  assert.match(convention, /forge's own copies/);
+  assert.match(convention, /evals?/);
+  const names = lockNames();
+  assert.ok(names.length >= 10, 'the lock lists the bundle');
+  for (const line of claude.split('\n')) {
+    const named = names.filter((n) => new RegExp(`\`(?:[a-z-]+:)?${n}\``).test(line));
+    assert.ok(named.length < 3, `a CLAUDE.md line restates the set: ${named.join(', ')}`);
+  }
+  const skillPath = claude.split('\n').find((l) => l.startsWith('- `node plugins/forge-sdlc/bin/skill-path.mjs'));
+  assert.match(skillPath, /exit[^\n]*2[^\n]*(not list|unlisted)/, 'skill-path exits 2 for a name the lock does not list');
+  const refresh = claude.split('\n').find((l) => l.startsWith('- `tools/refresh-matt-skills.sh'));
+  assert.match(refresh ?? '', /exit 0[^\n]*1[^\n]*2[^\n]*3/, 'the refresh command and its exit codes');
+  assert.match(claude, /claude plugin uninstall/, 'the band names the uninstall line');
+});
+
+test('README, contracts, how-it-works and the glossary drop the dependency, the tripwire hook and the root override', () => {
+  const docs = {
+    'README.md': read(repo, 'README.md'),
+    'docs/contracts.md': read(repo, 'docs', 'contracts.md'),
+    'docs/how-it-works.md': read(repo, 'docs', 'how-it-works.md'),
+    'GLOSSARY.md': read(repo, 'GLOSSARY.md'),
+  };
+  for (const [name, text] of Object.entries(docs))
+    assert.doesNotMatch(text, /used unmodified|skills-version|skill-path\.mjs --check|MATTPOCOCK_SKILLS_ROOT|mattpocock-skills@claude-plugins-official|allowCrossMarketplaceDependenciesOn|\/mattpocock-skills:|fakeUpstream/, name);
+  const readme = docs['README.md'];
+  assert.match(readme, /\]\(ATTRIBUTION\.md\)/, 'the README links the attribution');
+  assert.match(readme, /tools\/refresh-matt-skills\.sh[\s\S]*exit[^\n]*3/, 'the refresh script\'s exit codes, 3 included');
+  assert.match(readme, /wayfinder[^\n]*frame[^\n]*bundled[^\n]*bare upstream|frame[^\n]*bundled[^\n]*bare upstream[^\n]*wayfinder/, 'the wayfinder pair compares the frame plus the copy against bare upstream');
+  const row = docs['docs/contracts.md'].split('\n').find((l) => l.startsWith('| Bundled skills |'));
+  assert.ok(row, 'a Bundled skills row in contracts.md');
+  assert.match(row, /UPSTREAM\.lock/);
+  assert.match(row, /skill-path\.mjs/);
+  assert.doesNotMatch(docs['docs/contracts.md'], /never copied/);
+  const tripwire = docs['GLOSSARY.md'].split('\n').find((l) => l.startsWith('- **tripwire**'));
+  assert.match(tripwire, /npm test/);
+  assert.match(tripwire, /UPSTREAM\.lock/);
+});
