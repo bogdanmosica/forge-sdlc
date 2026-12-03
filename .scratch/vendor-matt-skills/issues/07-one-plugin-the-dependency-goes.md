@@ -1,7 +1,7 @@
 # vendor-matt-skills-07: One plugin: the dependency goes
 
 Labels: ready-for-agent
-Status: open
+Status: resolved
 Blocked by: 02, 03, 04
 Spec: `docs/efforts/vendor-matt-skills/spec.md`
 
@@ -11,10 +11,10 @@ Spec: `docs/efforts/vendor-matt-skills/spec.md`
 
 ## Acceptance criteria
 
-- [ ] `plugin.json` reads 0.10.0 with no `dependencies`
-- [ ] `marketplace.json` has no cross-marketplace allowlist or "Depends on" sentence; `.claude/settings.json` has no official enable flag
-- [ ] The hidden-commands module, its hooks and tests are removed
-- [ ] Init sends no one to `setup-matt-pocock-skills`
+- [x] `plugin.json` reads 0.10.0 with no `dependencies`
+- [x] `marketplace.json` has no cross-marketplace allowlist or "Depends on" sentence; `.claude/settings.json` has no official enable flag
+- [x] The hidden-commands module, its hooks and tests are removed
+- [x] Init sends no one to `setup-matt-pocock-skills`
 
 ## Proof
 
@@ -23,3 +23,7 @@ npm run validate && node --test tests/manifests.test.mjs && ! grep -rn mattpococ
 ```
 
 `validate --strict` passes with no dependency, the manifests test asserts 0.10.0 alone, and the hidden-commands module is gone.
+
+## Comments
+
+resolved: merged ca90fffd93d19184c7934cf03292050c2b576224; review record .forge/review/vendor-matt-skills-07.md (clean, 1 fix round).
