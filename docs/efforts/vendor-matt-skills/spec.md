@@ -1,7 +1,7 @@
 ---
 effort: vendor-matt-skills
 stage: spec
-status: draft
+status: accepted
 risk: high
 updated: 2026-12-02
 ---
