@@ -58,14 +58,37 @@ const SLOTS = {
 };
 export const SLOT_NAMES = [...Object.keys(SLOTS), 'policy'];
 
+// The official plugin whose skills forge-sdlc now ships as its own (UPSTREAM.lock): a shipped
+// `mattpocock-skills:<name>` a host still names reads as `forge-sdlc:<name>` until 0.11.0.
+const OFFICIAL = 'mattpocock-skills';
+
+/**
+ * A skill name with the deprecated alias applied: a `mattpocock-skills:<name>` whose `<name>` is
+ * shipped becomes `forge-sdlc:<name>` and adds one problem under `label`; anything else is as written.
+ * @param {string[]} shipped
+ * @param {string[]} problems
+ * @returns {(name: string, label: string) => string}
+ */
+const aliasing = (shipped, problems) => (name, label) => {
+  const bare = name.startsWith(`${OFFICIAL}:`) ? name.slice(OFFICIAL.length + 1) : undefined;
+  if (bare === undefined || !shipped.includes(bare)) return name;
+  const to = `${PLUGIN}:${bare}`;
+  problems.push(`${label} ${quote(name)} is deprecated; read as ${to} until 0.11.0, write ${to} instead`);
+  return to;
+};
+
 /**
  * The roster: the YAML text of forge.yaml (undefined when there is none) over
  * the defaults and the parsed forge.md. Every problem is one band-ready line.
+ * `shipped` names the skills UPSTREAM.lock ships as `forge-sdlc:<name>`, handed in by the
+ * caller (this module reads no file): a `mattpocock-skills:<name>` among them, in a slot,
+ * `slots.policy`, `allow.skills` or `## Policy skills`, is read as `forge-sdlc:<name>`.
  * @param {string | undefined} yamlText
  * @param {ForgeConfig | undefined} forgeConfig
+ * @param {{ shipped?: string[] }} [options]
  * @returns {Roster}
  */
-export function resolveRoster(yamlText, forgeConfig) {
+export function resolveRoster(yamlText, forgeConfig, { shipped = [] } = {}) {
   /** @type {Record<string, RosterRole>} */
   const roles = {};
   for (const role of ROLES) roles[role] = { agent: `${PLUGIN}:${role}`, swapped: false };
@@ -84,7 +107,8 @@ export function resolveRoster(yamlText, forgeConfig) {
     workflow: workflowOf(NO_SETTINGS, forgeConfig),
     problems: [],
   };
-  fromForgeMd(roster, forgeConfig);
+  const alias = aliasing(shipped, roster.problems);
+  fromForgeMd(roster, forgeConfig, alias);
   if (typeof yamlText !== 'string') return roster;
 
   const say = (/** @type {string} */ line) => roster.problems.push(`roster: ${line}`);
@@ -133,14 +157,14 @@ export function resolveRoster(yamlText, forgeConfig) {
     if (skill === null) continue;
     if (slot === 'policy') {
       const list = namesOf(skill, 'slots.policy', 'skill', say);
-      if (list) roster.policy = list;
+      if (list) roster.policy = list.map((name) => alias(name, 'roster: slots.policy'));
       continue;
     }
     const spec = Object.hasOwn(SLOTS, slot) ? SLOTS[/** @type {keyof typeof SLOTS} */ (slot)] : undefined;
     if (!spec) say(`slots.${keyOf(slot)} is not a slot (${SLOT_NAMES.join(', ')}); ignored`);
     else if (skill === 'disabled' && spec.required) say(`slots.${slot} is required and cannot be disabled; ${spec.skill} kept`);
     else if (!isName(skill)) say(`slots.${slot} ${quote(skill)} is not a skill name${spec.required ? '' : ' or disabled'}; ${spec.skill} kept`);
-    else slots[slot] = skill;
+    else slots[slot] = alias(skill, `roster: slots.${slot}`);
   }
 
   for (const [kind, list] of entriesOf(file, 'allow', say)) {
@@ -149,7 +173,7 @@ export function resolveRoster(yamlText, forgeConfig) {
       continue;
     }
     const names = list === null ? [] : namesOf(list, `allow.${kind}`, kind === 'agents' ? 'agent type' : 'skill', say);
-    if (names) roster.allow[kind] = names;
+    if (names) roster.allow[kind] = kind === 'skills' ? names.map((name) => alias(name, 'roster: allow.skills')) : names;
   }
   roster.workflow = workflowOf(settingsOf(file, say), forgeConfig);
   return roster;
@@ -200,8 +224,9 @@ const roleOf = (role, agent, model, effort) => ({
  * still there is one deprecation line.
  * @param {Roster} roster
  * @param {ForgeConfig | undefined} config
+ * @param {(name: string, label: string) => string} alias
  */
-function fromForgeMd(roster, config) {
+function fromForgeMd(roster, config, alias) {
   for (const [key, value] of Object.entries(sectionOf(config, 'routing'))) {
     const m = /^(model|effort)\.(.+)$/.exec(key);
     const role = m?.[2] ?? '';
@@ -226,7 +251,7 @@ function fromForgeMd(roster, config) {
       .filter((s) => s && s !== 'none');
     if (!names.length) continue;
     const good = names.filter(isName);
-    roster.policy.push(...good);
+    roster.policy.push(...good.map((name) => alias(name, '## Policy skills:')));
     roster.problems.push(`## Policy skills: ${keyOf(key)} is deprecated; move it to slots.policy in docs/agents/forge.yaml`);
     if (good.length < names.length)
       roster.problems.push(`## Policy skills: ${keyOf(key)} holds an item that is not a skill name; it is skipped`);
