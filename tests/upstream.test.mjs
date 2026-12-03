@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { parseLock, readLock, skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
@@ -67,4 +68,45 @@ test("every bundled skill's frontmatter name equals its folder", () => {
     const text = readFileSync(path.join(plugin, folder, name, 'SKILL.md'), 'utf8');
     assert.equal(frontmatterName(text), name, `${folder}/${name}/SKILL.md`);
   }
+});
+
+/** skill-path run from an empty dir with an empty config dir: no install anywhere in reach. */
+function skillPath(...args) {
+  const empty = mkdtempSync(path.join(tmpdir(), 'forge-no-install-'));
+  const env = { PATH: process.env.PATH, HOME: empty, CLAUDE_CONFIG_DIR: empty };
+  return spawnSync(process.execPath, [path.join(plugin, 'bin', 'skill-path.mjs'), ...args], { cwd: empty, env, encoding: 'utf8' });
+}
+
+test('skill-path prints the bundled file: upstream/ for a wrapped skill, skills/ for a shipped one, with no install in reach', () => {
+  const wrapped = skillPath('to-spec');
+  assert.equal(wrapped.status, 0, wrapped.stderr);
+  assert.equal(wrapped.stdout.trim(), path.join(plugin, 'upstream', 'to-spec', 'SKILL.md'));
+  assert.equal(skillPath('wayfinder').stdout.trim(), path.join(plugin, 'upstream', 'wayfinder', 'SKILL.md'));
+  const shipped = skillPath('tdd');
+  assert.equal(shipped.status, 0, shipped.stderr);
+  assert.equal(shipped.stdout.trim(), path.join(plugin, 'skills', 'tdd', 'SKILL.md'));
+  assert.equal(skillFile('pr'), path.join(plugin, 'upstream', 'pr', 'SKILL.md'));
+});
+
+test('skill-path --root prints the plugin root', () => {
+  const r = skillPath('--root');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), plugin);
+});
+
+test('skill-path exits 2 for a name the lock does not list, a forge skill included, and never falls back to an install', () => {
+  for (const name of ['no-such-skill', 'spec', 'triage']) {
+    const r = skillPath(name);
+    assert.equal(r.status, 2, name);
+    assert.equal(r.stdout, '', name);
+    assert.match(r.stderr, /UPSTREAM\.lock/, name);
+  }
+  assert.equal(skillFile('spec'), null);
+});
+
+test('skill-path has no --check, and no argument is bad usage', () => {
+  const check = skillPath('--check');
+  assert.equal(check.status, 2);
+  assert.equal(check.stdout, '');
+  assert.equal(skillPath().status, 2);
 });
