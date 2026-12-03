@@ -39,11 +39,15 @@ export function testFrozenCheck(payload, { projectDir, config }) {
   if (globs.length === 0) return allow();
   const root = checkoutRootOf(path.dirname(filePath));
   if (!root) return allow();
+  const existing = nearestExisting(path.dirname(filePath));
+  const file = path.join(realpathSync(existing), path.relative(existing, path.resolve(filePath)));
+  // The path matched below is the file's path from some folder above it. When no glob matches it
+  // from any of them, allow before asking git anything: starting git can take seconds.
+  const segments = file.split(path.sep).filter(Boolean);
+  if (!segments.some((_, i) => globs.some((g) => matchesPath(segments.slice(i).join('/'), g)))) return allow();
   // The globs are relative to the host, which may be a subfolder of the checkout (a monorepo's
   // projects/<x>, inside a slice worktree too); a file outside the host is matched from the root.
   const host = hostDirOf(path.dirname(filePath), projectDir);
-  const existing = nearestExisting(path.dirname(filePath));
-  const file = path.join(realpathSync(existing), path.relative(existing, path.resolve(filePath)));
   const fromHost = path.relative(hostInCheckout(host, root), file);
   const fromRoot = path.relative(realpathSync(root), file);
   const rel = (fromHost.startsWith('..') ? fromRoot : fromHost).split(path.sep).join('/');

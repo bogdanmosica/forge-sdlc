@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 import { matchesPath, sliceWorktreeDir, writeState } from '../plugins/forge-sdlc/hooks/scripts/lib.mjs';
-import { bash, decisionOf, edit, hook, host, reasonOf } from './support/host.mjs';
+import { bash, decisionOf, edit, gitTrace, hook, host, reasonOf } from './support/host.mjs';
 
 const HOOK = 'test-frozen.mjs';
 const config = (globs = '**/*.test.*, **/*.spec.*, tests/**') =>
@@ -54,6 +54,14 @@ test('main checkout, effort in fix mode: an Edit or Write to a test file is deni
 test('main checkout in fix mode: code files stay editable', () => {
   const { dir } = fixture({ effort: 'fix' });
   assert.deepEqual(frozen(dir, 'src/cart.ts').decision, {});
+});
+
+test('a file no test glob can match is allowed without starting git, which is slow to start on some machines', () => {
+  const { dir } = fixture({ effort: 'fix' });
+  const trace = gitTrace();
+  assert.deepEqual(hook(HOOK, edit(dir, 'src/cart.ts'), { env: { GIT_TRACE2_EVENT: trace.file } }).decision, {});
+  assert.equal(trace.starts(), 0);
+  assert.equal(decisionOf(frozen(dir, 'src/cart.test.ts')), 'deny', 'a test file still goes through git');
 });
 
 test('slice worktree: only the slice in fix mode has frozen tests; other slices and the main checkout keep editing', () => {

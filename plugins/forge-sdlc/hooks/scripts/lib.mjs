@@ -204,13 +204,19 @@ export function currentBranch(dir) {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-/** `{ at, checkout, main }` for `dir`: its real path, the root of the checkout holding it, and the main checkout (the parent of the git common dir); null outside a repo. */
+/** checkoutsOf's answers by real path: a hook asks for the same folders more than once, and starting git can take seconds. */
+const checkoutsCache = new Map();
+
+/** `{ at, checkout, main }` for `dir`: its real path, the root of the checkout holding it, and the main checkout (the parent of the git common dir); null outside a repo. One git process per folder. */
 function checkoutsOf(dir) {
   const at = realpathSync(nearestExisting(dir));
-  const common = git(['-C', at, 'rev-parse', '--path-format=absolute', '--git-common-dir']);
-  const top = git(['-C', at, 'rev-parse', '--show-toplevel']);
-  if (common.status !== 0 || top.status !== 0) return null;
-  return { at, checkout: realpathSync(top.stdout.trim()), main: realpathSync(path.dirname(common.stdout.trim())) };
+  if (checkoutsCache.has(at)) return checkoutsCache.get(at);
+  const r = git(['-C', at, 'rev-parse', '--path-format=absolute', '--git-common-dir', '--show-toplevel']);
+  const [common, top] = r.stdout.trim().split('\n');
+  if (r.status !== 0 || !common || !top) return null;
+  const found = { at, checkout: realpathSync(top), main: realpathSync(path.dirname(common)) };
+  checkoutsCache.set(at, found);
+  return found;
 }
 
 /**

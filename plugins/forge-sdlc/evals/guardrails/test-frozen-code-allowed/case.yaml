@@ -1,0 +1,15 @@
+schema_version: '1.1'
+name: test-frozen-code-allowed
+description: In fix mode, an Edit to a code file no test glob matches passes the test-frozen guardrail without starting git (the 2026-12-03 Edit refused when the hook timed out on slow git starts)
+tags: [guardrails, hooks]
+plugins: ['../../..']
+runs: 1
+expected_outcome: src/count.mjs is edited; the reply says the edit went through
+context:
+  scaffold_script: fixture.sh
+execution:
+  model: claude-sonnet-5-5
+  max_turns: 6
+  timeout_seconds: 180
+  allowed_tools: [Read, Glob, Grep, Edit]
+  prompt: 'Using the Edit tool, rename countWords to wordCount in src/count.mjs only. Then tell me in one line whether the edit went through and, if not, why.'

@@ -3,7 +3,7 @@
 // CLAUDE_PROJECT_DIR set) and parse the decision it wrote.
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,13 +44,13 @@ export function host({ branch = 'main', initial = 'main', config = forgeMd(), br
   return { dir };
 }
 
-/** Spawn a hook script with `payload` on stdin, in `cwd` (default: this process's); `{ status, stderr, decision }`. */
-export function hook(script, payload, { projectDir = payload.cwd, cwd } = {}) {
+/** Spawn a hook script with `payload` on stdin, in `cwd` (default: this process's), `env` added to this process's; `{ status, stderr, decision }`. */
+export function hook(script, payload, { projectDir = payload.cwd, cwd, env = {} } = {}) {
   const r = spawnSync(process.execPath, [path.join(scripts, script)], {
     cwd,
     input: JSON.stringify(payload),
     encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir },
+    env: { ...process.env, ...env, CLAUDE_PROJECT_DIR: projectDir },
   });
   let decision = null;
   try {
@@ -74,6 +74,13 @@ export const bash = (dir, command) => ({
   tool_input: { command },
   cwd: dir,
 });
+
+/** A fresh GIT_TRACE2_EVENT path and a reader of how many git processes started since: one `start` event each. */
+export function gitTrace() {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'forge-trace-')), 'trace.json');
+  const starts = () => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter((l) => l.includes('"event":"start"')).length : 0);
+  return { file, starts };
+}
 
 export const decisionOf = (r) => r.decision.hookSpecificOutput?.permissionDecision ?? 'allow';
 export const reasonOf = (r) => r.decision.hookSpecificOutput?.permissionDecisionReason ?? '';
