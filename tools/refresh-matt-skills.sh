@@ -9,13 +9,15 @@
 # copy of upstream is kept in the repository.
 #
 # Exit 0 a clean merge, 1 a merge that left conflicts, 2 bad usage, an unknown tag, a dirty
-# bundle, or any other refusal (nothing is written then).
+# bundle, or any other refusal (nothing is written then), 3 a failed write-back (part of the
+# bundle written: `git checkout` it before a rerun).
 set -eu
 
 PROG=refresh-matt-skills.sh
+# die <message> [<status>]: the message on stderr, exit <status> (2 by default).
 die() {
   printf '%s: %s\n' "$PROG" "$1" >&2
-  exit 2
+  exit "${2:-2}"
 }
 
 [ "$#" -eq 1 ] || die "usage: $PROG <tag>   (MATT_SKILLS_SRC=<local clone> for an offline run)"
@@ -67,7 +69,9 @@ EMPTY=$TMP/empty
 REPORT=$TMP/report      # added, removed, kept and skipped files, one line each
 CONFLICTS=$TMP/conflicts
 APPLY=$TMP/apply        # <name> <folder> <base>: the skills to write back, once all are merged
+NAMES=$TMP/names        # the entries' names seen so far
 : >"$REPORT"
+: >"$NAMES"
 : >"$CONFLICTS"
 : >"$APPLY"
 
@@ -101,6 +105,9 @@ while IFS= read -r line; do
   case $name in
     '' | . | .. | */*) die "UPSTREAM.lock: an entry's name is one folder name, not '$name'" ;;
   esac
+  # One entry per name: the name keys its temp dirs, its folder and its line in the lock.
+  ! grep -Fxq -- "$name" "$NAMES" || die "UPSTREAM.lock lists $name twice"
+  printf '%s\n' "$name" >>"$NAMES"
   kind=$2
   base=$3
   where=$4
@@ -163,20 +170,33 @@ while IFS= read -r line; do
   printf '%s %s %s\n' "$name" "$folder" "$base" >>"$APPLY"
 done <"$ENTRIES"
 
-# Write back: each merged folder in place of the bundled one, and its base in the lock.
+# The new lock, built in $TMP before anything is written: each merged entry's third field swapped
+# for the new base (spaces or tabs between fields), on exactly one line of the lock.
+cp "$LOCK" "$TMP/lock" || die "could not copy UPSTREAM.lock"
 while read -r name folder base; do
-  rm -rf "${ROOT:?}/$PLUGIN/$folder/$name"
-  mkdir -p "$ROOT/$PLUGIN/$folder"
-  cp -Rp "$TMP/out/$name" "$ROOT/$PLUGIN/$folder/$name"
-  # The third field of the entry's line swapped for the new base; spaces or tabs between fields.
-  awk -v n="$name:" -v old="$base" -v new="$TAG@$SHA" '{
-    split($0, f, " ")
-    if (f[1] == n && f[3] == old && match($0, /^[ \t]*[^ \t]+[ \t]+[^ \t]+[ \t]+/))
-      $0 = substr($0, 1, RLENGTH) new substr($0, RLENGTH + 1 + length(old))
-    print
-  }' "$LOCK" >"$TMP/lock"
-  cat "$TMP/lock" >"$LOCK"
+  awk -v n="$name:" -v old="$base" -v new="$TAG@$SHA" '
+    {
+      split($0, f, " ")
+      if (f[1] == n && f[3] == old && match($0, /^[ \t]*[^ \t]+[ \t]+[^ \t]+[ \t]+/)) {
+        $0 = substr($0, 1, RLENGTH) new substr($0, RLENGTH + 1 + length(old))
+        changed++
+      }
+      print
+    }
+    END { exit changed == 1 ? 0 : 3 }
+  ' "$TMP/lock" >"$TMP/lock.next" ||
+    die "UPSTREAM.lock: $name: its entry's line is not found exactly once to move its base"
+  mv "$TMP/lock.next" "$TMP/lock" || die "could not stage UPSTREAM.lock"
 done <"$APPLY"
+
+# Write back: each merged folder in place of the bundled one, then the lock. A failure here has
+# written part of the bundle: exit 3, and `git checkout` the bundle before a rerun.
+while read -r name folder base; do
+  rm -rf "${ROOT:?}/$PLUGIN/$folder/$name" || die "could not remove $PLUGIN/$folder/$name" 3
+  mkdir -p "$ROOT/$PLUGIN/$folder" || die "could not create $PLUGIN/$folder" 3
+  cp -Rp "$TMP/out/$name" "$ROOT/$PLUGIN/$folder/$name" || die "could not write $PLUGIN/$folder/$name" 3
+done <"$APPLY"
+cat "$TMP/lock" >"$LOCK" || die "could not write $PLUGIN/UPSTREAM.lock" 3
 
 cat "$REPORT"
 CONFLICTED=$(wc -l <"$CONFLICTS" | tr -d ' ')
