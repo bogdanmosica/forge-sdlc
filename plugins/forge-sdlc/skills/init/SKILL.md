@@ -8,7 +8,7 @@ Setup writes `docs/agents/forge.md`, the **host config** every forge-sdlc skill 
 
 ## 1. Precondition
 
-`docs/agents/issue-tracker.md` must exist: Matt's setup owns the tracker, the triage labels and the domain-docs layout, and this skill never asks those again. When it is missing, run that setup here, from the bundle: `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" setup-matt-pocock-skills` prints its file (exit 2 stops with the line it printed); follow its `## Process` whole, then go on to step 2 once `docs/agents/issue-tracker.md` is written.
+`docs/agents/issue-tracker.md` is what Matt's setup writes: the tracker, the triage labels and the domain-docs layout are its questions, and steps 2 to 5 leave them to it. When the file is missing, run that setup here, from the bundle: `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" setup-matt-pocock-skills` prints its file (exit 2 stops with the line it printed); follow its `## Process` through `### 4. Write` and skip its `### 5. Done`, since init is not done, then go on to step 2, **Derive**, once `docs/agents/issue-tracker.md` is written.
 
 When `docs/agents/forge.md` already exists, this is a re-run: read it, and every question below leads with the current value.
 

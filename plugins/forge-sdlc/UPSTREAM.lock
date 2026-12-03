@@ -16,7 +16,7 @@ to-tickets: wrapped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/engin
 implement-spec: wrapped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/engineering/implement-spec | ## Steps
 code-review: wrapped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/engineering/code-review | ### 3. Identify the standards sources | ### 4. Spawn both sub-agents in parallel | ### 5. Aggregate
 pr: wrapped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/engineering/pr
-setup-matt-pocock-skills: wrapped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/engineering/setup-matt-pocock-skills | ## Process
+setup-matt-pocock-skills: wrapped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/engineering/setup-matt-pocock-skills | ## Process | ### 4. Write | ### 5. Done
 handoff: wrapped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/productivity/handoff
 tdd: shipped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/engineering/tdd
 prototype: shipped v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888 skills/engineering/prototype
