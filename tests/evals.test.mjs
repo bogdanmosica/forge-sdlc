@@ -2,10 +2,10 @@
 // call: every case and grader parses into the engine's fields, every fixture it references exists,
 // every scaffold builds its host, and each guardrail case's hook, run against that host, returns
 // the decision the case grades (its reason matched by the case's own hook-* grader).
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { accessSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -13,7 +13,7 @@ import { readLock } from '../plugins/forge-sdlc/bin/upstream.mjs';
 import { plugin } from './support/upstream.mjs';
 
 const evals = path.join(plugin, 'evals');
-const SUITES = ['triggering', 'guardrails', 'frame'];
+const SUITES = ['triggering', 'guardrails', 'frame', 'skills'];
 const READ_ONLY_TOOLS = new Set(['Read', 'Glob', 'Grep', 'NotebookRead', 'Skill', 'AskUserQuestion', 'Agent', 'TodoWrite', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'TaskStop']);
 /** Gated: a case names them in allowed_tools, and the run grants them with --allow-tools (README, Evals). */
 const GATED_TOOLS = new Set(['Bash', 'Write', 'Edit']);
@@ -95,9 +95,14 @@ const frontmatter = (text) => {
 
 const dirs = (dir) => readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 
+/** A suite's case folders: one level down, but two for skills (`skills/<skill>/<case>/`, one folder per bundled skill). */
+const caseDirs = (suite) =>
+  suite === 'skills'
+    ? dirs(path.join(evals, suite)).flatMap((skill) => dirs(path.join(evals, suite, skill)).map((name) => ({ skill, name, dir: path.join(evals, suite, skill, name) })))
+    : dirs(path.join(evals, suite)).map((name) => ({ name, dir: path.join(evals, suite, name) }));
+
 const cases = SUITES.flatMap((suite) =>
-  dirs(path.join(evals, suite)).map((name) => {
-    const dir = path.join(evals, suite, name);
+  caseDirs(suite).map(({ skill, name, dir }) => {
     const yaml = parseYaml(readFileSync(path.join(dir, 'case.yaml'), 'utf8'));
     const graderDir = path.join(dir, 'graders');
     const graders = Object.fromEntries(
@@ -105,13 +110,16 @@ const cases = SUITES.flatMap((suite) =>
         .filter((f) => f.endsWith('.md'))
         .map((f) => [f.slice(0, -3), frontmatter(readFileSync(path.join(graderDir, f), 'utf8'))]),
     );
-    return { suite, name, dir, yaml, graders };
+    return { suite, skill, name, dir, yaml, graders };
   }),
 );
 
 const regexOf = (g) => new RegExp(g.pattern, g.flags ?? '');
 
-test('the four suites of design section 12 each hold a case', () => {
+/** A skills case's baseline arm: `<case>-base`, paired with `<case>`. */
+const isBase = (c) => c.suite === 'skills' && c.name.endsWith('-base');
+
+test('each suite holds a case', () => {
   for (const suite of SUITES) assert.ok(cases.some((c) => c.suite === suite), suite);
 });
 
@@ -122,7 +130,8 @@ test('every case.yaml parses into the engine case fields, and its plugin path is
     assert.equal(yaml.schema_version, '1.1', c.name);
     assert.equal(yaml.name, c.name);
     assert.ok(yaml.tags.includes(c.suite), `${c.name}: tagged with its suite`);
-    assert.deepEqual(yaml.plugins.map((p) => path.resolve(c.dir, p)), [plugin], c.name);
+    // A skills -base case is the baseline arm: it loads no plugin and runs the upstream base its scaffold lays.
+    assert.deepEqual(yaml.plugins.map((p) => path.resolve(c.dir, p)), isBase(c) ? [] : [plugin], c.name);
     const ex = yaml.execution;
     assert.ok(typeof ex.prompt === 'string' && ex.prompt.length > 0, `${c.name}: prompt`);
     assert.ok(ex.max_turns >= 1 && ex.max_turns <= 200, `${c.name}: max_turns`);
@@ -151,6 +160,8 @@ test('every case has graders, each of a known type whose regexes compile', () =>
         if (g.input_match) new RegExp(g.input_match);
       }
       if (g.type === 'file_exists') assert.ok(g.path, `${where}: path`);
+      // The engine's baseline grader judges the run against a frozen trajectory file, never another case's run.
+      if (g.type === 'baseline') assert.ok(g.baseline_file && existsSync(path.join(c.dir, g.baseline_file)), `${where}: baseline_file names no file in the case`);
     }
   }
 });
@@ -159,7 +170,8 @@ test('every scaffold exists, is executable, and sources lib/host.sh', () => {
   for (const c of cases) {
     const file = path.join(c.dir, c.yaml.context.scaffold_script);
     accessSync(file, constants.X_OK);
-    assert.match(readFileSync(file, 'utf8'), /source "\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)\/\.\.\/\.\.\/lib\/host\.sh"/, c.name);
+    const up = c.suite === 'skills' ? '../../../' : '../../';
+    assert.ok(readFileSync(file, 'utf8').includes(`source "$(dirname "\${BASH_SOURCE[0]}")/${up}lib/host.sh"`), c.name);
   }
 });
 
@@ -181,6 +193,47 @@ test('every suite folder under evals/ is a known suite: the upstream suite is go
 /** The shipped skills sit in skills/ but are Matt's procedures, not commands of the loop. */
 const SHIPPED = new Set(Object.entries(readLock().skills).filter(([, s]) => s.kind === 'shipped').map(([name]) => name));
 
+/* The skills suite: one folder per bundled skill, each case paired with its baseline arm (spec, the skill-eval harness). */
+
+const skillCases = cases.filter((c) => c.suite === 'skills');
+const scaffoldText = (c) => readFileSync(path.join(c.dir, c.yaml.context.scaffold_script), 'utf8');
+/** A case's grader files, name to whole text: frontmatter and the body the judge or report reads. */
+const graderTexts = (c) => {
+  const dir = path.join(c.dir, 'graders');
+  return Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.md')).sort().map((f) => [f, readFileSync(path.join(dir, f), 'utf8')]));
+};
+
+test('the skills suite starts with wayfinder (wrapped) and tdd (shipped), each folder a bundled skill', () => {
+  const lock = readLock().skills;
+  const folders = dirs(path.join(evals, 'skills'));
+  assert.ok(folders.includes('wayfinder') && folders.includes('tdd'), folders.join(', '));
+  for (const skill of folders) {
+    assert.ok(lock[skill], `evals/skills/${skill}: not a bundled skill in UPSTREAM.lock`);
+    assert.ok(skillCases.some((c) => c.skill === skill && !isBase(c)), `evals/skills/${skill}: no case`);
+  }
+});
+
+test('every skills case is named and tagged for its skill, and pairs with a -base case that lays the upstream base', () => {
+  for (const c of skillCases) {
+    assert.ok(c.name.startsWith(`${c.skill}-`), `${c.name}: named for ${c.skill}`);
+    assert.ok(c.yaml.tags.includes(c.skill), `${c.name}: tagged ${c.skill}`);
+    const pair = isBase(c) ? c.name.slice(0, -'-base'.length) : `${c.name}-base`;
+    const other = skillCases.find((k) => k.skill === c.skill && k.name === pair);
+    assert.ok(other, `${c.name}: no pair ${pair}`);
+    // The arms differ only in the skill text: same graders, same host, same task.
+    assert.deepEqual(graderTexts(c), graderTexts(other), `${c.name}: graders differ from ${pair}`);
+    const laysBase = new RegExp(`^base ${c.skill}$`, 'm').test(scaffoldText(c));
+    assert.equal(laysBase, isBase(c), `${c.name}: ${isBase(c) ? 'the baseline arm lays' : 'the plugin arm must not lay'} the upstream base`);
+  }
+});
+
+test('every wayfinder case grades nothing charted where either arm charts: docs/efforts/** (forge) and .scratch/** (upstream)', () => {
+  for (const c of skillCases.filter((k) => k.skill === 'wayfinder')) {
+    const absent = Object.values(c.graders).filter((g) => g.type === 'file_exists' && g.exists === false && g.arm === 'both').map((g) => g.path);
+    for (const p of ['docs/efforts/**', '.scratch/**']) assert.ok(absent.includes(p), `${c.name}: no grader holds ${p} absent in both arms`);
+  }
+});
+
 test('every forge-sdlc command has a triggering case that fires it', () => {
   for (const skill of dirs(path.join(plugin, 'skills')).filter((s) => !SHIPPED.has(s))) {
     const c = cases.find((k) => k.name === `${skill}-fires`);
@@ -191,7 +244,49 @@ test('every forge-sdlc command has a triggering case that fires it', () => {
 
 /* Scaffolds and hooks, as the engine runs them */
 
-/** Run a case's scaffold in an empty workspace with the scaffold's minimal env; the workspace path. */
+/**
+ * The skills suite's stand-in upstream, built once: a git repository holding every bundled skill at
+ * its lock path, tagged at the base and moved past it by one commit, and a copy of the eval suites
+ * under a plugin whose UPSTREAM.lock pins every skill to that base. A -base scaffold reads it through
+ * MATT_SKILLS_SRC, as tools/refresh-matt-skills.sh reads its offline clone, so no test reaches the network.
+ */
+let rig;
+const BASE_TAG = 'v9.9.9';
+const baseText = (skill) => `---\nname: ${skill}\n---\n\n${skill} as of the upstream base\n`;
+function skillsRig() {
+  if (rig) return rig;
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'forge-eval-skills-')));
+  const up = path.join(root, 'upstream');
+  const g = (...args) => {
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd: up, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  mkdirSync(up);
+  g('init', '-q', '-b', 'main');
+  const lock = readLock();
+  const put = (text) => {
+    for (const [skill, s] of Object.entries(lock.skills)) {
+      mkdirSync(path.join(up, s.path, 'agents'), { recursive: true });
+      writeFileSync(path.join(up, s.path, 'SKILL.md'), text(skill));
+      writeFileSync(path.join(up, s.path, 'agents', 'sibling.md'), `${skill}'s sibling\n`);
+    }
+    g('add', '-A');
+    g('commit', '-q', '-m', 'release');
+  };
+  put(baseText);
+  g('tag', BASE_TAG);
+  const sha = g('rev-parse', 'HEAD');
+  put((skill) => `---\nname: ${skill}\n---\n\n${skill} after the base\n`);
+  const plug = path.join(root, 'plugin');
+  for (const part of ['lib', 'skills']) cpSync(path.join(evals, part), path.join(plug, 'evals', part), { recursive: true });
+  const lockText = readFileSync(path.join(plugin, 'UPSTREAM.lock'), 'utf8').replace(/^([\w-]+: (?:wrapped|shipped)) \S+@[0-9a-f]+ /gm, `$1 ${BASE_TAG}@${sha} `);
+  writeFileSync(path.join(plug, 'UPSTREAM.lock'), lockText);
+  return (rig = { root, up, plug });
+}
+after(() => rig && rmSync(rig.root, { recursive: true, force: true }));
+
+/** Run a case's scaffold in an empty workspace with the scaffold's minimal env; the workspace path. A skills case runs against the stand-in upstream. */
 function scaffold(c) {
   const base = mkdtempSync(path.join(tmpdir(), 'forge-eval-'));
   const work = path.join(base, 'work');
@@ -199,10 +294,54 @@ function scaffold(c) {
   mkdirSync(work);
   mkdirSync(home);
   const env = { PATH: process.env.PATH, HOME: home, TMPDIR: tmpdir(), TERM: 'dumb' };
-  const r = spawnSync('bash', [path.join(c.dir, 'fixture.sh')], { cwd: work, env, encoding: 'utf8' });
+  let script = path.join(c.dir, c.yaml.context.scaffold_script);
+  if (c.suite === 'skills') {
+    const { up, plug } = skillsRig();
+    script = path.join(plug, path.relative(plugin, script));
+    env.MATT_SKILLS_SRC = up;
+  }
+  const r = spawnSync('bash', [script], { cwd: work, env, encoding: 'utf8' });
   assert.equal(r.status, 0, `${c.name}: scaffold failed: ${r.stderr}`);
   return { work, base };
 }
+
+test('a -base scaffold lays its skill as of the locked upstream base into the project skills; the plugin arm lays none', () => {
+  for (const c of skillCases) {
+    const { work } = scaffold(c);
+    const laid = path.join(work, '.claude', 'skills', c.skill);
+    if (!isBase(c)) {
+      assert.ok(!existsSync(path.join(work, '.claude', 'skills')), `${c.name}: the plugin arm lays no project skill`);
+      continue;
+    }
+    assert.equal(readFileSync(path.join(laid, 'SKILL.md'), 'utf8'), baseText(c.skill), `${c.name}: SKILL.md as of the base, not the bundle or a later commit`);
+    assert.ok(existsSync(path.join(laid, 'agents', 'sibling.md')), `${c.name}: the whole folder, siblings included`);
+    assert.equal(spawnSync('git', ['status', '--porcelain'], { cwd: work, encoding: 'utf8' }).stdout, '', `${c.name}: committed with the host`);
+  }
+});
+
+test('base refuses a name that is not a lock entry read whole, and a MATT_SKILLS_SRC that is not a clone, laying nothing', () => {
+  const { up, plug } = skillsRig();
+  const run = (name, src) => {
+    const work = mkdtempSync(path.join(tmpdir(), 'forge-eval-base-'));
+    const env = { PATH: process.env.PATH, HOME: work, TMPDIR: tmpdir(), TERM: 'dumb', MATT_SKILLS_SRC: src };
+    const r = spawnSync('bash', ['-c', 'source "$1"; base "$2"', 'bash', path.join(plug, 'evals', 'lib', 'host.sh'), name], { cwd: work, env, encoding: 'utf8' });
+    const laid = existsSync(path.join(work, '.claude'));
+    rmSync(work, { recursive: true, force: true });
+    return { ...r, laid };
+  };
+  for (const name of ['td.', 'tdd/..', '../tdd', '', 'tdd tdd']) {
+    const r = run(name, up);
+    assert.notEqual(r.status, 0, `base '${name}' succeeded`);
+    assert.match(r.stderr, /^base: /m, `base '${name}': no base: message`);
+    assert.equal(r.laid, false, `base '${name}' laid a project skill`);
+  }
+  const notClone = mkdtempSync(path.join(tmpdir(), 'forge-eval-noclone-'));
+  const r = run('tdd', notClone);
+  rmSync(notClone, { recursive: true, force: true });
+  assert.notEqual(r.status, 0, 'a MATT_SKILLS_SRC that is not a clone was read');
+  assert.match(r.stderr, /^base: MATT_SKILLS_SRC is not a git clone/m);
+  assert.equal(r.laid, false, 'laid a project skill from a non-clone');
+});
 
 test('every scaffold builds its host', () => {
   for (const c of cases) {
