@@ -9,10 +9,11 @@ import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { readLock } from '../plugins/forge-sdlc/bin/upstream.mjs';
 import { plugin } from './support/upstream.mjs';
 
 const evals = path.join(plugin, 'evals');
-const SUITES = ['triggering', 'guardrails', 'frame', 'upstream'];
+const SUITES = ['triggering', 'guardrails', 'frame'];
 const READ_ONLY_TOOLS = new Set(['Read', 'Glob', 'Grep', 'NotebookRead', 'Skill', 'AskUserQuestion', 'Agent', 'TodoWrite', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskUpdate', 'TaskStop']);
 /** Gated: a case names them in allowed_tools, and the run grants them with --allow-tools (README, Evals). */
 const GATED_TOOLS = new Set(['Bash', 'Write', 'Edit']);
@@ -173,8 +174,15 @@ test('the fixture effort holds every artifact and one local ticket per plan row'
   for (const t of tickets) assert.ok(lib.includes(`issues/${t}`), `state() points at ${t}`);
 });
 
+test('every suite folder under evals/ is a known suite: the upstream suite is gone', () => {
+  assert.ok(!existsSync(path.join(evals, 'upstream')), 'evals/upstream');
+});
+
+/** The shipped skills sit in skills/ but are Matt's procedures, not commands of the loop. */
+const SHIPPED = new Set(Object.entries(readLock().skills).filter(([, s]) => s.kind === 'shipped').map(([name]) => name));
+
 test('every forge-sdlc command has a triggering case that fires it', () => {
-  for (const skill of dirs(path.join(plugin, 'skills'))) {
+  for (const skill of dirs(path.join(plugin, 'skills')).filter((s) => !SHIPPED.has(s))) {
     const c = cases.find((k) => k.name === `${skill}-fires`);
     assert.ok(c, `triggering/${skill}-fires`);
     assert.equal(c.suite, 'triggering');
@@ -182,9 +190,6 @@ test('every forge-sdlc command has a triggering case that fires it', () => {
 });
 
 /* Scaffolds and hooks, as the engine runs them */
-
-const UPSTREAM_ROOT = process.env.MATTPOCOCK_SKILLS_ROOT;
-const needsUpstream = (c) => /^upstream$/m.test(readFileSync(path.join(c.dir, 'fixture.sh'), 'utf8'));
 
 /** Run a case's scaffold in an empty workspace with the scaffold's minimal env; the workspace path. */
 function scaffold(c) {
@@ -194,18 +199,13 @@ function scaffold(c) {
   mkdirSync(work);
   mkdirSync(home);
   const env = { PATH: process.env.PATH, HOME: home, TMPDIR: tmpdir(), TERM: 'dumb' };
-  if (UPSTREAM_ROOT) env.MATTPOCOCK_SKILLS_ROOT = UPSTREAM_ROOT;
   const r = spawnSync('bash', [path.join(c.dir, 'fixture.sh')], { cwd: work, env, encoding: 'utf8' });
   assert.equal(r.status, 0, `${c.name}: scaffold failed: ${r.stderr}`);
   return { work, base };
 }
 
-test('every scaffold builds its host (an upstream one when MATTPOCOCK_SKILLS_ROOT is set)', (t) => {
+test('every scaffold builds its host', () => {
   for (const c of cases) {
-    if (needsUpstream(c) && !UPSTREAM_ROOT) {
-      t.diagnostic(`${c.name}: skipped, MATTPOCOCK_SKILLS_ROOT unset`);
-      continue;
-    }
     const { work } = scaffold(c);
     assert.equal(spawnSync('git', ['status', '--porcelain'], { cwd: work }).status, 0, c.name);
   }
@@ -239,7 +239,6 @@ test('every hook script has a guardrails case, and each case hook decides what t
     const projectDir = path.join(work, seam.projectDir ?? '');
     assert.ok(existsSync(projectDir), `${c.name}: seam projectDir ${seam.projectDir} does not exist`);
     const env = { ...process.env, CLAUDE_PROJECT_DIR: projectDir, CLAUDE_CONFIG_DIR: path.join(base, 'config') };
-    delete env.MATTPOCOCK_SKILLS_ROOT;
     const r = spawnSync(process.execPath, [path.join(plugin, 'hooks', 'scripts', seam.script)], {
       cwd: projectDir,
       env,
