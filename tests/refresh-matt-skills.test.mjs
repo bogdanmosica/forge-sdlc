@@ -2,7 +2,7 @@
 // three-way into the bundled skills from each skill's base in UPSTREAM.lock. The fixture is two
 // throwaway repos in a temp dir: a fake upstream with two release tags, served offline through
 // the local-clone override, and a repo holding the script and a two-skill bundle.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,8 +28,13 @@ const put = (dir, files) => {
     writeFileSync(file, text);
   }
 };
+const TEMP_DIRS = [];
+after(() => {
+  for (const dir of TEMP_DIRS) rmSync(dir, { recursive: true, force: true });
+});
 const repo = (prefix) => {
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
+  TEMP_DIRS.push(dir);
   git(dir, 'init', '-q', '-b', 'main');
   git(dir, 'config', 'user.email', 'test@example.invalid');
   git(dir, 'config', 'user.name', 'test');
@@ -54,6 +59,7 @@ const BASE = {
   'skills/engineering/alpha/gone.md': 'removed upstream, unedited by forge\n',
   'skills/engineering/alpha/kept.md': 'removed upstream, edited by forge\n',
   'skills/productivity/beta/SKILL.md': BETA,
+  'skills/retired/delta/SKILL.md': 'delta, dropped by the target release\n',
 };
 // The target release: upstream edits line 10 of both SKILL.md files, adds new.md, removes two files.
 const TARGET = {
@@ -62,6 +68,7 @@ const TARGET = {
   'skills/engineering/alpha/gone.md': null,
   'skills/engineering/alpha/kept.md': null,
   'skills/productivity/beta/SKILL.md': replaceLine(BETA, 10, 'beta line 10, upstream edit'),
+  'skills/retired/delta/SKILL.md': null,
 };
 
 /**
@@ -105,7 +112,13 @@ function fixture({ overlap = false } = {}) {
 }
 
 const refresh = (f, args, env = { MATT_SKILLS_SRC: f.up }) =>
-  spawnSync('sh', ['tools/refresh-matt-skills.sh', ...args], { cwd: f.repo, encoding: 'utf8', env: { ...process.env, ...env } });
+  spawnSync('sh', ['tools/refresh-matt-skills.sh', ...args], {
+    cwd: f.repo,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    timeout: 120_000, // a refresh that runs away fails the test instead of hanging it
+    killSignal: 'SIGKILL',
+  });
 const read = (f, rel) => readFileSync(path.join(f.plugin, rel), 'utf8');
 
 test('bad usage exits 2: no tag, two arguments, an override that is not a clone', () => {
@@ -189,4 +202,87 @@ test('a file added upstream is added; removed and unedited is removed; removed b
   assert.match(r.stdout, /^added: plugins\/forge-sdlc\/upstream\/alpha\/new\.md$/m);
   assert.match(r.stdout, /^removed: plugins\/forge-sdlc\/upstream\/alpha\/gone\.md$/m);
   assert.match(r.stdout, /^kept: plugins\/forge-sdlc\/upstream\/alpha\/kept\.md \(removed upstream, edited by forge\)$/m);
+});
+
+/** Rewrite the lock's beta line to `entry` (`null` drops it) or append `extra` lines, and commit. */
+const relock = (f, { entry, extra = [] }) => {
+  const lock = read(f, 'UPSTREAM.lock')
+    .split('\n')
+    .flatMap((l) => (entry !== undefined && l.startsWith('beta: ') ? (entry === null ? [] : [entry]) : [l]))
+    .filter((l, i, all) => l !== '' || i < all.length - 1);
+  put(f.plugin, { 'UPSTREAM.lock': [...lock, ...extra, ''].join('\n') });
+  commit(f.repo, 'relock');
+  return read(f, 'UPSTREAM.lock');
+};
+const refusesUntouched = (f, args, pattern, why) => {
+  const lock = read(f, 'UPSTREAM.lock');
+  const alpha = read(f, 'upstream/alpha/SKILL.md');
+  const r = refresh(f, args);
+  assert.equal(r.error, undefined, `${why}: the refresh ran to its end`);
+  assert.equal(r.status, 2, `${why}: ${r.stdout}${r.stderr}`);
+  if (pattern) assert.match(r.stderr, pattern, why);
+  assert.equal(read(f, 'UPSTREAM.lock'), lock, `${why}: the lock is untouched`);
+  assert.equal(read(f, 'upstream/alpha/SKILL.md'), alpha, `${why}: the bundle is untouched`);
+  assert.equal(git(f.repo, 'status', '--porcelain'), '', `${why}: the tree is clean`);
+};
+
+test('a tag with a revision suffix is no release tag: exit 2, nothing written', () => {
+  const f = fixture();
+  for (const tag of ['v1.1.0~1', 'v1.1.0^', 'v1.1.0^{commit}', 'v1.1.0@{0}']) refusesUntouched(f, [tag], /release tag/, tag);
+});
+
+test('a tag that names no commit exits 2 and writes nothing', () => {
+  const f = fixture();
+  git(f.up, 'tag', 'v-tree', 'v1.1.0^{tree}');
+  refusesUntouched(f, ['v-tree'], /names no commit/, 'a tag on a tree');
+});
+
+test('a lock entry whose name is empty, a dot path or holds a slash exits 2 and writes nothing', () => {
+  const f = fixture();
+  for (const name of ['', '.', '..', 'beta/../..', 'nested/beta']) {
+    relock(f, { entry: `${name}: shipped v1.0.0@${f.base} skills/productivity/beta` });
+    refusesUntouched(f, ['v1.1.0'], /name/, JSON.stringify(name));
+    assert.equal(read(f, 'skills/own/SKILL.md'), 'forge own skill\n', `${JSON.stringify(name)}: forge's own skill stays`);
+  }
+});
+
+test('a lock entry with a bad kind, a base without a sha, or too few fields exits 2 and writes nothing', () => {
+  const f = fixture();
+  const cases = {
+    'a bad kind': `beta: vendored v1.0.0@${f.base} skills/productivity/beta`,
+    'a base without a sha': 'beta: shipped v1.0.0 skills/productivity/beta',
+    'too few fields': `beta: shipped v1.0.0@${f.base}`,
+  };
+  for (const [why, entry] of Object.entries(cases)) {
+    relock(f, { entry });
+    refusesUntouched(f, ['v1.1.0'], /UPSTREAM\.lock/, why);
+  }
+});
+
+test('an upstream path missing at the base or at the tag exits 2 and writes nothing', () => {
+  const f = fixture();
+  relock(f, { entry: `beta: shipped v1.0.0@${f.base} skills/productivity/nope` });
+  refusesUntouched(f, ['v1.1.0'], /not in its base/, 'missing at the base');
+  relock(f, { entry: `beta: shipped v1.0.0@${f.base} skills/retired/delta` });
+  refusesUntouched(f, ['v1.1.0'], /not in v1\.1\.0/, 'missing at the tag');
+});
+
+test('a skill new to the bundle gets the release folder whole and is reported added', () => {
+  const f = fixture();
+  relock(f, { extra: [`gamma: shipped v1.0.0@${f.base} skills/productivity/beta`] });
+  const r = refresh(f, ['v1.1.0']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(f, 'skills/gamma/SKILL.md'), TARGET['skills/productivity/beta/SKILL.md']);
+  assert.match(r.stdout, /^added: plugins\/forge-sdlc\/skills\/gamma$/m);
+  assert.match(read(f, 'UPSTREAM.lock'), new RegExp(`^gamma: shipped v1\\.1\\.0@${f.target} skills/productivity/beta$`, 'm'));
+});
+
+test('a file forge removed stays removed and is reported skipped when upstream changed it', () => {
+  const f = fixture();
+  put(f.plugin, { 'upstream/alpha/SKILL.md': null });
+  commit(f.repo, 'forge drops alpha SKILL.md');
+  const r = refresh(f, ['v1.1.0']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(path.join(f.plugin, 'upstream/alpha/SKILL.md')), false);
+  assert.match(r.stdout, /^skipped: plugins\/forge-sdlc\/upstream\/alpha\/SKILL\.md \(removed by forge, changed upstream\)$/m);
 });
