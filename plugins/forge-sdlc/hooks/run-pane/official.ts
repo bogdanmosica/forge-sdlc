@@ -7,7 +7,8 @@
 export const UNINSTALL_SCOPES = ['user', 'project', 'local'] as const;
 export type UninstallScope = (typeof UNINSTALL_SCOPES)[number];
 
-const OFFICIAL = /^mattpocock-skills@[^\s]+$/;
+// A marketplace name of plain characters only: the key is copied into a shown shell command.
+const OFFICIAL = /^mattpocock-skills@[A-Za-z0-9._-]+$/;
 
 // One problem per plugin key set true in a scope's `enabledPlugins`; a value
 // that is not an object of booleans says nothing.
