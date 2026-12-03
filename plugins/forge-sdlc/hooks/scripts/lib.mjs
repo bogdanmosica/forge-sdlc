@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameS
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { readLock } from '../../bin/upstream.mjs';
 import { PLUGIN, resolveRoster, resolveWorkflow } from '../roster.mjs';
 
 /** The host config `/forge-sdlc:init` writes, relative to the project dir. */
@@ -83,6 +84,12 @@ export function readRoster(hostDir) {
   const yaml = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
   return resolveRoster(yaml, readHostConfig(hostDir) ?? undefined);
 }
+
+/** The names UPSTREAM.lock lists as shipped: Matt's skills bundled as `forge-sdlc:<name>`. */
+export const shippedSkills = () =>
+  Object.entries(readLock().skills)
+    .filter(([, entry]) => entry.kind === 'shipped')
+    .map(([name]) => name);
 
 /** The plugin root, two folders above this file. */
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
