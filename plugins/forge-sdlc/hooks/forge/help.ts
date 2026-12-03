@@ -214,6 +214,20 @@ export const upstreamGroup = (skills: Skill[]): Group => ({
   rows: [...skills].sort((a, b) => a.name.localeCompare(b.name)).map((s) => row(UPSTREAM, s)),
 });
 
+// A bundled skill as UPSTREAM.lock names it: wrapped (upstream/<name>/, read by
+// the frame, never a command) or shipped (skills/<name>/, a forge-sdlc command).
+export type BundledSkill = Skill & { kind: 'wrapped' | 'shipped' };
+export const READ_BY_FORGE = '(read by forge)';
+
+// The m view: the bundled skills in the lock's order, a shipped one as its
+// command, a wrapped one by its bare name marked read by forge.
+export const bundledGroup = (skills: BundledSkill[]): Group => ({
+  title: 'Bundled',
+  rows: skills.map((s) =>
+    s.kind === 'shipped' ? row(PLUGIN, s) : { command: s.name, hint: READ_BY_FORGE, description: s.description },
+  ),
+});
+
 // The loop as the /forge loop tab draws it (terminal B), from the resolved
 // workflow (hooks/roster.mjs resolveWorkflow) and the panel's width: rows of
 // text, each as wide as the panel, and the tone the panel paints it in. From
