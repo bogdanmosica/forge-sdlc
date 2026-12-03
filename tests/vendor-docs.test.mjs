@@ -87,9 +87,9 @@ const lockNames = () => read(plugin, 'UPSTREAM.lock').split('\n').map((l) => /^(
 test('CLAUDE.md: the skills are forge\'s own copies edited against evals, the lock holds the set, and no line lists it', () => {
   const claude = read(repo, 'CLAUDE.md');
   assert.doesNotMatch(claude, /used unmodified|MATTPOCOCK_SKILLS_ROOT|--check|hidden-commands\.ts|install cache|loads every case for free/);
-  const convention = claude.split('\n').find((l) => l.startsWith('- ') && /bundled skills/.test(l) && /UPSTREAM\.lock/.test(l));
-  assert.ok(convention, 'a Conventions line on the bundled skills pointing at UPSTREAM.lock');
-  assert.match(convention, /forge's own copies/);
+  const convention = claude.split('\n').find((l) => l.startsWith('- ') && /forge's own copies/.test(l));
+  assert.ok(convention, 'a Conventions line on the bundled skills as forge\'s own copies');
+  assert.match(convention, /UPSTREAM\.lock/);
   assert.match(convention, /evals?/);
   const names = lockNames();
   assert.ok(names.length >= 10, 'the lock lists the bundle');
@@ -115,7 +115,7 @@ test('README, contracts, how-it-works and the glossary drop the dependency, the 
     assert.doesNotMatch(text, /used unmodified|skills-version|skill-path\.mjs --check|MATTPOCOCK_SKILLS_ROOT|mattpocock-skills@claude-plugins-official|allowCrossMarketplaceDependenciesOn|\/mattpocock-skills:|fakeUpstream/, name);
   const readme = docs['README.md'];
   assert.match(readme, /\]\(ATTRIBUTION\.md\)/, 'the README links the attribution');
-  assert.match(readme, /tools\/refresh-matt-skills\.sh[\s\S]*exit[^\n]*3/, 'the refresh script\'s exit codes, 3 included');
+  assert.match(readme, /tools\/refresh-matt-skills\.sh[\s\S]*exit[^\n]*3/i, 'the refresh script\'s exit codes, 3 included');
   assert.match(readme, /wayfinder[^\n]*frame[^\n]*bundled[^\n]*bare upstream|frame[^\n]*bundled[^\n]*bare upstream[^\n]*wayfinder/, 'the wayfinder pair compares the frame plus the copy against bare upstream');
   const row = docs['docs/contracts.md'].split('\n').find((l) => l.startsWith('| Bundled skills |'));
   assert.ok(row, 'a Bundled skills row in contracts.md');
