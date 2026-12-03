@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { readLock } from '../../bin/upstream.mjs';
+import { shippedOf } from '../lock.mjs';
 import { PLUGIN, resolveRoster, resolveWorkflow } from '../roster.mjs';
 
 /** The host config `/forge-sdlc:init` writes, relative to the project dir. */
@@ -87,10 +88,7 @@ export function readRoster(hostDir) {
 }
 
 /** The names UPSTREAM.lock lists as shipped: Matt's skills bundled as `forge-sdlc:<name>`. */
-export const shippedSkills = () =>
-  Object.entries(readLock().skills)
-    .filter(([, entry]) => entry.kind === 'shipped')
-    .map(([name]) => name);
+export const shippedSkills = () => shippedOf(readLock());
 
 /** The plugin root, two folders above this file. */
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');

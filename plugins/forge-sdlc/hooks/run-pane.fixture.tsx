@@ -72,6 +72,7 @@ export function virtualFs(on: On, files: Record<string, string>, reads: string[]
   const norm = (p: string) => {
     if (p.endsWith('/prices.json')) return 'prices.json';
     if (p.endsWith('/crew.json')) return 'crew.json';
+    if (p.endsWith('/UPSTREAM.lock')) return 'UPSTREAM.lock';
     return p.replace(/^.*?(?=(docs\/efforts|docs\/agents|\.scratch|\.forge)(\/|$))/, '').replace(/\/$/, '');
   };
   const children = (dir: string) => {
