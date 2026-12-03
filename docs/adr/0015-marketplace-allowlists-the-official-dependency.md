@@ -1,6 +1,6 @@
 # 15. The marketplace allowlists claude-plugins-official for the dependency install
 
-Status: accepted, 2026-10-18
+Status: accepted, 2026-10-18; amended by ADR 0029 (no dependency since 0.10.0, so the allowlist went)
 
 ## Context
 

@@ -1,6 +1,6 @@
 # 13. The eval suites live under the plugin
 
-Status: accepted, 2026-10-17
+Status: accepted, 2026-10-17; amended by ADR 0029 (the `upstream` suite gave way to `skills`, and the shipped skills load inside a run)
 
 ## Context
 

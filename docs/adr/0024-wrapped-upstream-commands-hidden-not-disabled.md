@@ -1,6 +1,6 @@
 # 24. The upstream commands the loop wraps are hidden from the menu, never disabled
 
-Status: accepted, 2026-11-22
+Status: accepted, 2026-11-22; superseded by ADR 0029 (the wrapped skills are no commands, so the hooks went in 0.10.0)
 
 ## Context
 
