@@ -6,6 +6,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { readLock } from '../plugins/forge-sdlc/bin/upstream.mjs';
+
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = path.join(repo, 'plugins', 'forge-sdlc');
 const json = (rel) => JSON.parse(readFileSync(path.join(root, rel), 'utf8'));
@@ -54,13 +56,15 @@ test('hooks.json: every script it names exists, every hook is exec-form with a t
   assert.deepEqual([...scripts].sort(), onDisk.sort());
 });
 
-test('every skill folder has a SKILL.md with a name matching its folder', () => {
+test('every skill folder has a SKILL.md with a name matching its folder; forge\'s own are user-invoked, the shipped ones model-invocable', () => {
   const skills = path.join(root, 'skills');
+  const lock = readLock().skills;
   for (const name of readdirSync(skills)) {
     const file = path.join(skills, name, 'SKILL.md');
     assert.ok(existsSync(file), file);
     const text = readFileSync(file, 'utf8');
     assert.match(text, new RegExp(`^name: ${name}$`, 'm'));
-    assert.match(text, /^disable-model-invocation: true$/m);
+    if (lock[name]?.kind === 'shipped') assert.doesNotMatch(text, /^disable-model-invocation: true$/m, `shipped ${name} reaches the Skill tool`);
+    else assert.match(text, /^disable-model-invocation: true$/m, name);
   }
 });
