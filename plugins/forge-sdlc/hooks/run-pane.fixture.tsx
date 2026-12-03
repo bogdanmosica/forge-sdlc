@@ -145,8 +145,8 @@ export function seat(on: On, overrides: Partial<Seat> = {}): Seat {
     files: {},
     rateLimits: RATE_LIMITS,
     agents: [
-      { id: 'agent-1', description: 'research the auth flow', type: 'researcher', status: 'running' },
-      { id: 'agent-2', description: 'review slice 03', type: 'reviewer', status: 'completed' },
+      { id: 'agent-1', description: 'research the auth flow', type: 'researcher', status: 'running' } as AgentInfo,
+      { id: 'agent-2', description: 'review slice 03', type: 'reviewer', status: 'completed' } as AgentInfo,
     ],
     writeError: '',
     calls: [],
@@ -385,6 +385,7 @@ export async function step($: Engine, on: On, agentId: string | undefined) {
 
 export const bandProps = (overrides: { hasSurvey?: boolean; isWorking?: boolean } = {}) => ({
   hasSurvey: false,
+  isCollapsed: false,
   isWorking: false,
   maxRows: 10,
   bodyColumns: 155,

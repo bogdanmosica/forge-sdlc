@@ -6,7 +6,7 @@
 // one to read it. The run-pane fixture answers the rest.
 import { test, expect, mock } from 'claude-code/testing';
 import type { Engine } from 'claude-code/testing';
-import type { ModelForkResult, On } from 'claude-code';
+import type { AgentInfo, ModelForkResult, On } from 'claude-code';
 import { HOST_CONFIG, SURFACES, bandProps, forgeConfig, seat, start, textsUnder } from './run-pane.fixture';
 import type { Seat } from './run-pane.fixture';
 import { MARK_HINT, TIPS } from './run-band';
@@ -545,8 +545,8 @@ test('with a crew theme the band names the running crew and the theme', async ($
   seatHandoff(on, {
     files: { [HOST_CONFIG]: forgeConfig('\n## Crew\n- theme: star-trek\n') },
     agents: [
-      { id: 'a1', description: 'Scotty · slice 01', type: 'forge-sdlc:implementer', status: 'running' },
-      { id: 'a2', description: 'find the fixtures', type: 'Explore', status: 'running' },
+      { id: 'a1', description: 'Scotty · slice 01', type: 'forge-sdlc:implementer', status: 'running' } as AgentInfo,
+      { id: 'a2', description: 'find the fixtures', type: 'Explore', status: 'running' } as AgentInfo,
     ],
   });
   await start($, clock);

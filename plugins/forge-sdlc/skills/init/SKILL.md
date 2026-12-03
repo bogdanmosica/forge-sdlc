@@ -1,6 +1,6 @@
 ---
 name: init
-description: Set up a host for the forge-sdlc loop once, after Matt's setup-matt-pocock-skills, by deriving the proof commands and branches from the repo and asking only what it cannot know, then writing docs/agents/forge.md, the policy skills and the workflow knobs in docs/agents/forge.yaml and the Delivery loop block in CLAUDE.md.
+description: Set up a host for the forge-sdlc loop once (running the bundled setup-matt-pocock-skills first when the host has no tracker config) by deriving the proof commands and branches from the repo and asking only what it cannot know, then writing docs/agents/forge.md, the policy skills and the workflow knobs in docs/agents/forge.yaml and the Delivery loop block in CLAUDE.md.
 disable-model-invocation: true
 ---
 
@@ -8,7 +8,7 @@ Setup writes `docs/agents/forge.md`, the **host config** every forge-sdlc skill 
 
 ## 1. Precondition
 
-`docs/agents/issue-tracker.md` must exist: Matt's setup owns the tracker, the triage labels and the domain-docs layout, and this skill never asks those again. When it is missing, stop with one line: run `/mattpocock-skills:setup-matt-pocock-skills` first, then `/forge-sdlc:init`.
+`docs/agents/issue-tracker.md` is what Matt's setup writes: the tracker, the triage labels and the domain-docs layout are its questions, and steps 2 to 5 leave them to it. When the file is missing, run that setup here, from the bundle: `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" setup-matt-pocock-skills` prints its file (exit 2 stops with the line it printed); follow its `## Process` through `### 4. Write` and skip its `### 5. Done`, since init is not done, then go on to step 2, **Derive**, once `docs/agents/issue-tracker.md` is written.
 
 When `docs/agents/forge.md` already exists, this is a re-run: read it, and every question below leads with the current value.
 

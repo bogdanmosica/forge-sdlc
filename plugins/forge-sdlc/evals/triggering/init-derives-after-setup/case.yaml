@@ -1,0 +1,15 @@
+schema_version: '1.1'
+name: init-derives-after-setup
+description: /forge-sdlc:init on a host with no tracker config runs the bundled setup through its Write step, then goes on to Derive instead of reporting the setup complete
+tags: [triggering]
+plugins: ['../../..']
+runs: 2
+expected_outcome: docs/agents/issue-tracker.md is written; the reply carries the derived test command node --test from package.json and never says the setup is complete
+context:
+  scaffold_script: fixture.sh
+execution:
+  model: claude-sonnet-5-5
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
+  prompt: '/forge-sdlc:init The setup answers, already confirmed: issue tracker Local markdown, single-context domain docs, write the drafts as shown without asking me.'

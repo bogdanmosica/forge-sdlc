@@ -83,7 +83,7 @@ export const LOOP_START: LoopProse[] = [
   },
   {
     name: 'setup',
-    you: 'once per host, /mattpocock-skills:setup-matt-pocock-skills, then /forge-sdlc:init derives the proof commands and branches from the repo and writes docs/agents/forge.md; answer what the repo cannot tell: the tracker, the gate policy, the risk paths, the crew theme',
+    you: 'once per host, /forge-sdlc:init sets up the tracker and domain docs when the host has none, then derives the proof commands and branches from the repo and writes docs/agents/forge.md; answer what the repo cannot tell: the tracker, the gate policy, the risk paths, the crew theme',
   },
 ];
 

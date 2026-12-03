@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pluginRoot = resolve(fileURLToPath(new URL('../plugins/forge-sdlc/', import.meta.url)));
-const { GATES, GROUPS, HIDDEN, LOOP, MOD_COMMANDS, bundledGroup, commandGroups, loopProse, parseAgent, parseSkill } =
+const { GATES, GROUPS, HIDDEN, LOOP, LOOP_START, MOD_COMMANDS, bundledGroup, commandGroups, loopProse, parseAgent, parseSkill } =
   await import('../plugins/forge-sdlc/hooks/forge/help.ts');
 const { resolveRoster, resolveWorkflow } = await import('../plugins/forge-sdlc/hooks/roster.mjs');
 const { parseLock, shippedOf } = await import('../plugins/forge-sdlc/hooks/lock.mjs');
@@ -118,6 +118,7 @@ test('the loop prose says the front door resumes a stopped effort, and that Gate
   assert.match(you('build'), /code owner/);
   assert.match(you('watch'), /agent teams enabled/);
   assert.match(you('setup'), /\/forge-sdlc:init/);
+  assert.doesNotMatch(you('setup'), /mattpocock-skills/, 'setup is forge-sdlc:init alone, no second plugin');
 });
 
 test("one group is flagged for the mod's own commands, and commandGroups puts them there whatever it is titled", () => {
@@ -149,4 +150,12 @@ test('every command the mod registers is a row of MOD_COMMANDS, and every row is
   for (const command of rows)
     assert.ok(registered.has(command.slice(1)), `MOD_COMMANDS lists ${command}, which no hooks source registers`);
   assert.equal(new Set(rows).size, rows.length, 'each command once');
+});
+
+
+test('the setup prose promises only what the bundled setup writes: the tracker and domain docs, no labels (review vendor-matt-skills-07 r0)', () => {
+  const setup = LOOP_START.find((p) => p.name === 'setup');
+  assert.ok(setup, 'a setup entry in LOOP_START');
+  assert.match(setup.you, /tracker and domain docs/);
+  assert.doesNotMatch(setup.you, /labels/, 'the bundled setup has no triage skill beside it, so its Section B, the labels, never runs');
 });
