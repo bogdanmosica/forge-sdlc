@@ -118,3 +118,23 @@ test('bad usage exits 2: no tag, two arguments, an override that is not a clone'
   assert.match(r.stderr, /MATT_SKILLS_SRC/);
   assert.equal(read(f, 'UPSTREAM.lock'), lock);
 });
+
+test('an unknown tag, a commit that is not a tag, or a dirty bundle exits 2 and writes nothing', () => {
+  const f = fixture();
+  const lock = read(f, 'UPSTREAM.lock');
+  const unknown = refresh(f, ['v9.9.9']);
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /v9\.9\.9/);
+  assert.equal(refresh(f, [f.target]).status, 2);
+
+  put(f.plugin, { 'skills/beta/SKILL.md': 'uncommitted\n' });
+  const dirty = refresh(f, ['v1.1.0']);
+  assert.equal(dirty.status, 2);
+  assert.match(dirty.stderr, /dirty/);
+  assert.equal(read(f, 'UPSTREAM.lock'), lock);
+  assert.equal(read(f, 'upstream/alpha/SKILL.md'), replaceLine(ALPHA, 2, 'alpha line 2, forge edit'));
+
+  put(f.plugin, { 'skills/beta/SKILL.md': BETA, 'upstream/alpha/stray.md': 'untracked\n' });
+  assert.equal(refresh(f, ['v1.1.0']).status, 2, 'an untracked file in the bundle is dirty too');
+  assert.equal(read(f, 'UPSTREAM.lock'), lock);
+});

@@ -43,3 +43,12 @@ else
   git clone --quiet --filter=blob:none --no-checkout "https://$REPO.git" "$SRC" ||
     die "could not clone https://$REPO.git (set MATT_SKILLS_SRC to a local clone to run offline)"
 fi
+
+# A release tag only: a sha or a branch is no pin.
+git -C "$SRC" rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null || die "not a release tag of the source: $TAG"
+SHA=$(git -C "$SRC" rev-parse --verify --quiet "refs/tags/$TAG^{commit}") || die "tag $TAG names no commit"
+
+# A merge starts from a known state: the bundle and the lock as committed.
+DIRTY=$(git -C "$ROOT" status --porcelain --untracked-files=all -- "$PLUGIN/UPSTREAM.lock" "$PLUGIN/upstream" "$PLUGIN/skills") ||
+  die "$ROOT is not a git repository"
+[ -z "$DIRTY" ] || die "the bundle is dirty: commit or stash the changes under $PLUGIN/upstream, $PLUGIN/skills and UPSTREAM.lock first"
