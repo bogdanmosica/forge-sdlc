@@ -59,6 +59,25 @@ export type Seat = {
   reads: string[]; // every path the mod read, as it asked for it
 };
 
+// The bundled `handoff` skill as the plugin ships it (upstream/handoff/SKILL.md, from v1.3.1).
+export const BUNDLED_HANDOFF = `---
+name: handoff
+description: Compact the current conversation into a handoff document for another agent to pick up.
+argument-hint: "What will the next session be used for?"
+disable-model-invocation: true
+---
+
+Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to the temporary directory of the user's OS - not the current workspace.
+
+Include a "suggested skills" section in the document, naming which skills the next agent should call the Skill tool for.
+
+Do not duplicate content already captured in other artifacts (specs, plans, ADRs, issues, commits, diffs). Reference them by path or URL instead.
+
+Redact any sensitive information, such as API keys, passwords, or personally identifiable information.
+
+If the user passed arguments, treat them as a description of what the next session will focus on and tailor the doc accordingly.
+`;
+
 // A subscription's windows, reset times counted from the mock clock's epoch start.
 export const RATE_LIMITS = [
   { kind: 'five_hour', percentUsed: 23, resetsAt: '1970-01-01T02:15:00.000Z' },
@@ -72,6 +91,9 @@ export function virtualFs(on: On, files: Record<string, string>, reads: string[]
   const norm = (p: string) => {
     if (p.endsWith('/prices.json')) return 'prices.json';
     if (p.endsWith('/crew.json')) return 'crew.json';
+    // The plugin's bundled skills, read under `$.plugin.root` too: upstream/<name>/… and the lock.
+    const bundled = /(?:^|\/)(upstream\/.+|UPSTREAM\.lock)$/.exec(p);
+    if (bundled) return bundled[1]!;
     return p.replace(/^.*?(?=(docs\/efforts|docs\/agents|\.scratch|\.forge)(\/|$))/, '').replace(/\/$/, '');
   };
   const children = (dir: string) => {
@@ -230,7 +252,13 @@ export function seat(on: On, overrides: Partial<Seat> = {}): Seat {
     presets: { 'star-trek': { label: 'Star Trek', names: { implementer: ['Scotty'], general: ['Nog'] } } },
   });
   // One object, the seat's own: a test lays a file after the start by writing to `s.files`.
-  s.files = { ...FIXTURE, 'prices.json': s.prices, 'crew.json': presets, ...s.files };
+  s.files = {
+    ...FIXTURE,
+    'prices.json': s.prices,
+    'crew.json': presets,
+    'upstream/handoff/SKILL.md': BUNDLED_HANDOFF,
+    ...s.files,
+  };
   virtualFs(on, s.files, s.reads);
   return s;
 }
