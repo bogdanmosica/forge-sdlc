@@ -379,7 +379,7 @@ export function registerRunBand(on: On): void {
         <Text dimColor={!running}>{agentsText(s)}</Text>
       </Box>,
     ];
-    for (const key of ['pane', 'routing', 'roster', 'crew', 'mark', 'worktrees'] as const) {
+    for (const key of ['pane', 'routing', 'roster', 'crew', 'mark', 'worktrees', 'plugins'] as const) {
       const note = n[key];
       if (note)
         second.push(

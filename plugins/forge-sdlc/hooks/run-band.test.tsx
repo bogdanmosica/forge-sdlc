@@ -448,6 +448,45 @@ test('a key shaped like a credential in the reply is redacted before the write',
   await ui.unmount();
 });
 
+const OFFICIAL = 'mattpocock-skills@claude-plugins-official';
+const uninstallLines = (text: string) => text.match(/claude plugin uninstall [^ ]+ --scope \w+/g) ?? [];
+
+test('with mattpocock-skills enabled in project settings the band names the one uninstall command for that scope', async ($, on) => {
+  const clock = mock.clock(on);
+  seatHandoff(on, {
+    settings: { project: { enabledPlugins: { [OFFICIAL]: true, 'forge-sdlc@forge-personal': true } } },
+  });
+  await start($, clock);
+  const ui = await band($);
+  const second = textsUnder(await ui.drawn(), 'figures-2').join('');
+  expect(uninstallLines(second)).toEqual([`claude plugin uninstall ${OFFICIAL} --scope project`]);
+  await ui.unmount();
+});
+
+test('enabled in user settings from another marketplace, the line names that plugin and the user scope', async ($, on) => {
+  const clock = mock.clock(on);
+  seatHandoff(on, { settings: { user: { enabledPlugins: { 'mattpocock-skills@mirror': true } } } });
+  await start($, clock);
+  const ui = await band($);
+  const second = textsUnder(await ui.drawn(), 'figures-2').join('');
+  expect(uninstallLines(second)).toEqual(['claude plugin uninstall mattpocock-skills@mirror --scope user']);
+  await ui.unmount();
+});
+
+test('no uninstall line when mattpocock-skills is absent or set false', async ($, on) => {
+  const clock = mock.clock(on);
+  seatHandoff(on, {
+    settings: {
+      user: { enabledPlugins: { 'forge-sdlc@forge-personal': true } },
+      local: { enabledPlugins: { [OFFICIAL]: false } },
+    },
+  });
+  await start($, clock);
+  const ui = await band($);
+  expect(JSON.stringify(await ui.drawn())).not.toContain('uninstall');
+  await ui.unmount();
+});
+
 test("a tip shows in the band's last row, under the agents, every third turn, the next tip each time, none between", async ($, on) => {
   const clock = mock.clock(on);
   seatHandoff(on);

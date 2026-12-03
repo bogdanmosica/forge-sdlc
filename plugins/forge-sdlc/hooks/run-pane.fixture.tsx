@@ -3,7 +3,7 @@
 // answered from memory, and readers of the drawn tree.
 import { mock } from 'claude-code/testing';
 import type { Engine } from 'claude-code/testing';
-import type { AgentInfo, On, RenderElement } from 'claude-code';
+import type { AgentInfo, On, RenderElement, SettingsSource } from 'claude-code';
 
 export const PANE = 'run-pane';
 export const SURFACES = ['terminal', 'desktop'] as const;
@@ -57,6 +57,7 @@ export type Seat = {
   runs: { argv: string[]; cwd?: string }[]; // every process the mod ran, in order
   hostDir: string; // what `node <plugin root>/bin/host-dir.mjs` prints; '' exits 2, as outside a repository
   reads: string[]; // every path the mod read, as it asked for it
+  settings: Partial<Record<SettingsSource, Record<string, unknown>>>; // each settings source's file, as $.settings.read answers it
 };
 
 // The bundled `handoff` skill as the plugin ships it (upstream/handoff/SKILL.md, from v1.3.1).
@@ -153,6 +154,7 @@ export function seat(on: On, overrides: Partial<Seat> = {}): Seat {
     runs: [],
     hostDir: '',
     reads: [],
+    settings: {},
     ...overrides,
   };
   mock.env(on, s.env);
@@ -230,6 +232,19 @@ export function seat(on: On, overrides: Partial<Seat> = {}): Seat {
     },
   }));
   on('agent.list', () => ({ value: s.agents }));
+  // The settings files by source; with no source, the engine's merge (an object
+  // merged key by key, a later source winning). A source with no file answers {}.
+  on('settings.read', ($, e) => {
+    if (e.source) return { value: s.settings[e.source] ?? {} };
+    const merged: Record<string, unknown> = {};
+    for (const source of ['user', 'project', 'local', 'flag', 'policy'] as const)
+      for (const [key, value] of Object.entries(s.settings[source] ?? {}))
+        merged[key] =
+          value && typeof value === 'object' && !Array.isArray(value)
+            ? { ...(merged[key] as object | undefined), ...value }
+            : value;
+    return { value: merged };
+  });
   // Git answers only what a test lists in `git`; otherwise no git beneath, so the
   // session's directory is the project (run-pane.tsx projectDir).
   on('process.run', ($, e) => {
