@@ -2,7 +2,7 @@
 
 The [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook) as a team of Claude Code agents, with [Matt Pocock's skills](https://github.com/mattpocock/skills) as the procedures. One effort, one folder under `docs/efforts/<slug>/`, one pushed branch `feat/<slug>`, one PR. Humans decide at the gates; agents work between them; hooks enforce the rules a model could forget.
 
-Matt's skills are used unmodified. forge-sdlc adds the frame: where each artifact is committed, who may edit what and when, which agent runs which step with which tools, and where the human is asked. Design: [docs/design.md](docs/design.md); diagrams: [docs/how-it-works.md](docs/how-it-works.md); shared names and schemas: [docs/contracts.md](docs/contracts.md); decisions: [docs/adr/](docs/adr/); words: [GLOSSARY.md](GLOSSARY.md).
+Matt's skills ship inside the plugin as forge's own copies, the bundled skills, forked from a pinned upstream release, listed in [UPSTREAM.lock](plugins/forge-sdlc/UPSTREAM.lock) and credited in [ATTRIBUTION.md](ATTRIBUTION.md). forge-sdlc adds the frame: where each artifact is committed, who may edit what and when, which agent runs which step with which tools, and where the human is asked. Design: [docs/design.md](docs/design.md); diagrams: [docs/how-it-works.md](docs/how-it-works.md); shared names and schemas: [docs/contracts.md](docs/contracts.md); decisions: [docs/adr/](docs/adr/); words: [GLOSSARY.md](GLOSSARY.md).
 
 ## Install
 
@@ -11,26 +11,19 @@ claude plugin marketplace add <path or URL of this repository>
 claude plugin install forge-sdlc@forge-personal --scope project
 ```
 
-`mattpocock-skills@claude-plugins-official` is a declared dependency. The CLI installs it with forge-sdlc, at the same scope, and the success line lists it (`+ 1 dependency: mattpocock-skills`). That works because this marketplace's `allowCrossMarketplaceDependenciesOn` names `claude-plugins-official`; without that allowlist the CLI skips a dependency from another marketplace and forge-sdlc fails to load. If the success line does not list the dependency, install it by hand at the same scope and the plugin loads on the next start:
-
-```sh
-claude plugin install mattpocock-skills@claude-plugins-official --scope project
-```
-
-The loop is tested against the version in [UPSTREAM.lock](plugins/forge-sdlc/UPSTREAM.lock); a session start warns when the installed one differs.
+forge-sdlc depends on no other plugin: Matt's skills ship inside it as its own copies ([ADR 0029](docs/adr/0029-matt-pocock-skills-bundled-as-forges-own-copies.md)). A host that installed `mattpocock-skills` for an earlier forge-sdlc can uninstall it; while it is enabled, the band above the prompt names the `claude plugin uninstall` command for each settings scope that enables it.
 
 ## Once per host
 
 ```text
-/mattpocock-skills:setup-matt-pocock-skills   # tracker, triage labels, domain docs
-/forge-sdlc:init                              # proof commands, formatter, branches, risk → docs/agents/forge.md; gates → forge.yaml
+/forge-sdlc:init   # tracker setup when missing; proof commands, formatter, branches, risk → docs/agents/forge.md; gates → forge.yaml
 ```
 
-`init` derives what the repo tells it, asks the rest, writes `docs/agents/forge.md` (the host config every skill and hook reads), writes the gate policy, the Gate 2 override and `max_parallel_slices` it asks for under `workflow:` (see [The loop](#the-loop)) and the policy skills as `slots.policy` (see [Roster](#roster)) to `docs/agents/forge.yaml`, adds a `### Delivery loop` block to CLAUDE.md, and gitignores `.forge/`. Edit `forge.md` by hand later; rerun `init` to rewrite it.
+`init` first runs the bundled `setup-matt-pocock-skills` when the host has no `docs/agents/issue-tracker.md` (the tracker, triage labels and domain docs), then derives what the repo tells it, asks the rest, writes `docs/agents/forge.md` (the host config every skill and hook reads), writes the gate policy, the Gate 2 override and `max_parallel_slices` it asks for under `workflow:` (see [The loop](#the-loop)) and the policy skills as `slots.policy` (see [Roster](#roster)) to `docs/agents/forge.yaml`, adds a `### Delivery loop` block to CLAUDE.md, and gitignores `.forge/`. Edit `forge.md` by hand later; rerun `init` to rewrite it.
 
 ## Roster
 
-`docs/agents/forge.yaml`, optional, is the roster: which agent fills each of the seven roles and on which model and effort, which skill fills each slot (`implementer.tdd`, `prototyper.prototype`, `grilling`, `spec-writer.codebase-design`, `domain-modeling`, `policy`), and, with `enforce: true`, which Agent and Skill calls are allowed at all. Without it every role is `forge-sdlc:<role>` and every slot today's `mattpocock-skills` skill. Its shape, precedence over the deprecated `## Routing` and `## Policy skills` sections of `forge.md` (read through 0.10.x and removed with `## Gates` in 0.11.0), its invalid entries and the band lines they leave are in [plugins/forge-sdlc/hooks/ROUTING.md](plugins/forge-sdlc/hooks/ROUTING.md). Read [plugins/forge-sdlc/skills/build/ROLES.md](plugins/forge-sdlc/skills/build/ROLES.md) before filling a role with another agent: what the role is given, reports and leaves, and the hooks that hold it. `node plugins/forge-sdlc/bin/roster.mjs --project <host>` prints the resolved roster and its problems.
+`docs/agents/forge.yaml`, optional, is the roster: which agent fills each of the seven roles and on which model and effort, which skill fills each slot (`implementer.tdd`, `prototyper.prototype`, `grilling`, `spec-writer.codebase-design`, `domain-modeling`, `policy`), and, with `enforce: true`, which Agent and Skill calls are allowed at all. Without it every role is `forge-sdlc:<role>` and every slot its `forge-sdlc:<name>` default, a shipped skill of the bundle (a `mattpocock-skills:<name>` a roster still names reads as it until 0.11.0). Its shape, precedence over the deprecated `## Routing` and `## Policy skills` sections of `forge.md` (read through 0.10.x and removed with `## Gates` in 0.11.0), its invalid entries and the band lines they leave are in [plugins/forge-sdlc/hooks/ROUTING.md](plugins/forge-sdlc/hooks/ROUTING.md). Read [plugins/forge-sdlc/skills/build/ROLES.md](plugins/forge-sdlc/skills/build/ROLES.md) before filling a role with another agent: what the role is given, reports and leaves, and the hooks that hold it. `node plugins/forge-sdlc/bin/roster.mjs --project <host>` prints the resolved roster and its problems.
 
 ```yaml
 version: 1
@@ -122,7 +115,6 @@ Reminders for the agent, not a sandbox: the git host's branch protection stays t
 | verified-before-stop | an agent in a slice checkout stops only with a green verify record at its current HEAD; the reason is the command to run. After three blocks the next stop passes once, the slice marked red; a subagent past its context budget stops at once, its slice left open for a continuation | on Stop and SubagentStop on a `slice/<slug>-<nn>` branch, and on a subagent's SubagentStop by the slice whose `agent` is its id |
 | context-budget | a subagent whose context has reached `forge.md`'s `## Budgets` `agent_context` (default 150000 tokens) is denied its next call and told to write its report; the hand-back tools stay allowed, the main session is never blocked | on every subagent tool call; a missing transcript passes |
 | roster-guard | an Agent or Skill call outside the roster: an Agent type that is no role default, role `agent` or `allow.agents` entry, a skill that is no slot's, `policy` entry, forge's own skill or `allow.skills` entry (a shipped `forge-sdlc:<name>` of `UPSTREAM.lock` passes only as a slot's, `policy` or `allow.skills` entry); the lead's calls and the members' alike. A bare `allow` entry (`reviewer`) matches that name in any plugin; qualify it (`my-plugin:reviewer`) to allow one | when `docs/agents/forge.yaml` sets `enforce: true` |
-| skills-version | warns when mattpocock-skills is missing, another version, or lost a heading the loop reads | at session start, resume and clear |
 
 ## Agents
 
@@ -159,7 +151,16 @@ npm run validate    # claude plugin validate --strict, marketplace and plugins
 npm run check       # all three
 ```
 
-Set `MATTPOCOCK_SKILLS_ROOT=<a mattpocock-skills plugin root>` when running `npm test` so the tests that compare against the upstream files, and the upstream eval scaffolds, run instead of skipping. The bin scripts are documented in [CLAUDE.md](CLAUDE.md).
+`npm test` holds the bundled skills to [UPSTREAM.lock](plugins/forge-sdlc/UPSTREAM.lock): a lock line with no folder, a folder with no line, a skill in the wrong folder or a locked heading gone fails. The bin scripts are documented in [CLAUDE.md](CLAUDE.md).
+
+A newer upstream release comes in through one script, run from the repository root:
+
+```sh
+tools/refresh-matt-skills.sh <tag>                          # clones the lock's repo
+MATT_SKILLS_SRC=<local clone> tools/refresh-matt-skills.sh <tag>   # offline
+```
+
+It merges the release into each bundled skill three-way from the skill's base in the lock, applies clean hunks, leaves overlapping ones as conflict markers, rewrites each merged base and commits nothing: review `git diff`, then rerun the `skills` evals. Exit 0 a clean merge, 1 a merge with conflicts left marked, 2 bad usage, an unknown tag, a dirty bundle or any other refusal (nothing written), 3 a failed write-back (part of the bundle written: `git checkout` it before a rerun).
 
 ## Evals
 
@@ -193,6 +194,7 @@ claude plugin eval plugins/forge-sdlc --trust-plugin --scaffold --no-publish --m
 
 - `--scaffold` runs each case's `fixture.sh`, which builds the fixture host in the run's workspace. They are this repository's scripts, so trust them as you trust the plugin.
 - A `skills` `-base` scaffold calls `base <skill>` (`evals/lib/host.sh`): it lays the skill's upstream base, the `<tag>@<sha>` and path in `UPSTREAM.lock`, into the workspace's `.claude/skills/<skill>/`. The text comes from a fresh clone of the lock's `repo:`, or offline from the local clone `MATT_SKILLS_SRC` names, as `tools/refresh-matt-skills.sh` reads it (the engine hands a scaffold only `PATH`, `HOME`, `TMPDIR` and `TERM`, so an engine run clones). The bundled skills load with the plugin, so the plugin arm reaches the shipped ones as `forge-sdlc:<name>`.
+- The `wayfinder` pair compares forge's frame plus the bundled copy against bare upstream: its plugin arm runs `/forge-sdlc:wayfinder` over the bundled `wayfinder`, its `-base` arm upstream's `/wayfinder` alone; the `tdd` pair compares the shipped copy with its base.
 - A free load (`--max-cost-usd 0`) exits 2 even when every case loads; a case that does not load prints `Couldn't load`.
 - On macOS the eval sandbox can break `git` for the agent's own Bash calls. The guardrail hooks decide before git runs, so they are unaffected. Run `frame` on Linux if its git steps fail.
 - Results go to `plugins/forge-sdlc/evals/results/` (gitignored). Rerun the suites after every change to a skill, agent or hook, and after a bump of `UPSTREAM.lock`. Every incident adds a case.

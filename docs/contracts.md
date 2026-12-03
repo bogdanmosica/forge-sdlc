@@ -21,7 +21,7 @@ The shapes every slice of the build order (design, section 15) agrees on, so sli
 | Crew presets | `crew.json` in the plugin root: `presets.<id>` for the ids `warcraft`, `star-trek`, `star-wars`, `got`, `mario`, each `{ label, names: { <role>: [names] } }` with one pool per role above, names in display form; read by `crew-name.mjs` and init |
 | Roster | `docs/agents/forge.yaml`, optional, in the host beside `forge.md`: `version: 1`, `enforce`, `roles.<role>` (`agent`, `model`, `effort`), `slots.<slot>`, `allow` (`agents`, `skills`); read through `hooks/roster.mjs` (`resolveRoster`), shape in `plugins/forge-sdlc/hooks/ROUTING.md` |
 | Slot skill | `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" <slot> --project <host>` prints one line, the slot's skill or `disabled`, and for `policy` the names comma-separated or `none`; without `<slot>` the resolved roster as JSON with `problems` (exit 0; 2 on bad usage: an unknown slot or no `--project`). Slots: `implementer.tdd`, `prototyper.prototype`, `grilling`, `spec-writer.codebase-design`, `domain-modeling`, `policy` |
-| Upstream skills | `mattpocock-skills:<name>` through the Skill tool; user-invoked ones by file through `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" <name>` |
+| Bundled skills | the set, each skill's kind and upstream base in `plugins/forge-sdlc/UPSTREAM.lock`; a shipped one as `forge-sdlc:<name>` through the Skill tool, a wrapped one by file through `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" <name>` (exit 2 for a name the lock does not list) |
 
 ## `.forge/state.json`
 
@@ -134,8 +134,8 @@ Files in `agents/<name>.md` with frontmatter `name`, `description` (what it does
 
 ## Skills
 
-`skills/<name>/SKILL.md` with `name`, `description`, `disable-model-invocation: true` (every forge-sdlc command is user-invoked), `argument-hint` when it takes arguments. Templates live beside the skill as `*.md` and are referenced by relative link. Upstream procedures are read by file, never copied.
+`skills/<name>/SKILL.md` with `name`, `description`, `disable-model-invocation: true` (every forge-sdlc command is user-invoked), `argument-hint` when it takes arguments. Templates live beside the skill as `*.md` and are referenced by relative link. A wrapped skill's procedure is read by file through `skill-path`, never restated in a frame file.
 
 ## Tests
 
-`tests/<piece>.test.mjs` with `node:test`. Hooks are tested at the stdin/stdout boundary through `tests/support/host.mjs` (`host`, `hook`, `edit`, `bash`); the upstream through `tests/support/upstream.mjs` (`fakeUpstream`, `fakeConfigDir`, `envWith`). Skills and agents are tested for structure: frontmatter fields, the headings and pointers the design requires, every referenced file exists. A fixture host that needs `state.json` writes it with `writeState`.
+`tests/<piece>.test.mjs` with `node:test`. Hooks are tested at the stdin/stdout boundary through `tests/support/host.mjs` (`host`, `hook`, `edit`, `bash`); the bundle against `UPSTREAM.lock` by `tests/upstream.test.mjs`. Skills and agents are tested for structure: frontmatter fields, the headings and pointers the design requires, every referenced file exists. A fixture host that needs `state.json` writes it with `writeState`.
