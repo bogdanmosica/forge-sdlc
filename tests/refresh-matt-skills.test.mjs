@@ -138,3 +138,29 @@ test('an unknown tag, a commit that is not a tag, or a dirty bundle exits 2 and 
   assert.equal(refresh(f, ['v1.1.0']).status, 2, 'an untracked file in the bundle is dirty too');
   assert.equal(read(f, 'UPSTREAM.lock'), lock);
 });
+
+test('a clean merge: a forge edit and a non-overlapping upstream edit both survive, the lock base moves, nothing is committed', () => {
+  const f = fixture();
+  const head = git(f.repo, 'rev-parse', 'HEAD');
+  const r = refresh(f, ['v1.1.0']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(
+    read(f, 'upstream/alpha/SKILL.md'),
+    replaceLine(replaceLine(ALPHA, 2, 'alpha line 2, forge edit'), 10, 'alpha line 10, upstream edit'),
+  );
+  assert.equal(read(f, 'skills/beta/SKILL.md'), TARGET['skills/productivity/beta/SKILL.md']);
+  assert.equal(read(f, 'skills/own/SKILL.md'), 'forge own skill\n', 'a folder the lock does not list is left alone');
+  assert.equal(
+    read(f, 'UPSTREAM.lock'),
+    [
+      '# the bundle',
+      'repo: example.invalid/skills',
+      `alpha: wrapped v1.1.0@${f.target} skills/engineering/alpha | ## Heading | ### Other`,
+      `beta: shipped v1.1.0@${f.target} skills/productivity/beta`,
+      '',
+    ].join('\n'),
+  );
+  assert.equal(git(f.repo, 'rev-parse', 'HEAD'), head, 'no commit');
+  assert.equal(git(f.repo, 'diff', '--cached', '--name-only'), '', 'nothing staged');
+  assert.doesNotMatch(r.stdout, /conflict/);
+});
