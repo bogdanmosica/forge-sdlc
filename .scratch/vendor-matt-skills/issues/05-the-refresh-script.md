@@ -25,3 +25,9 @@ node --test tests/refresh-matt-skills.test.mjs
 ```
 
 The CLI test passes over a temp repo with two tags: both edits survive, overlap leaves markers and exit 1, add/remove/kept-and-reported hold, the lock base is rewritten, no commit, unknown tag and dirty bundle exit 2.
+
+## Assumptions
+
+- recommended: the local-clone override is `MATT_SKILLS_SRC=<clone>`, the name slice 06's scaffold reads for the same source (source: spec, "an environment override naming a local clone")
+- recommended: every refusal before a write (no lock, a malformed entry, a path missing at the base or the tag, a failed clone) exits 2 like an unknown tag, and nothing is written (source: spec, "exit ... 2 for bad usage, an unknown tag or a dirty bundle")
+- recommended: a lock entry with no bundled folder gets the release's folder whole, and a file forge removed stays removed, reported as `skipped:` when upstream changed it (source: spec, "a skill is added later by one line in UPSTREAM.lock and a refresh")
