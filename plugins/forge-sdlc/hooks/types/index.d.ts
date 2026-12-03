@@ -31,6 +31,7 @@ export type RunPaneNotes = {
   crew?: string;
   mark?: string;
   worktrees?: string;
+  plugins?: string; // the official mattpocock-skills still enabled: its uninstall command per scope
 };
 
 // A subscription's rate-limit window as the pane gauges it.
