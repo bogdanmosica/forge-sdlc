@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pluginRoot = resolve(fileURLToPath(new URL('../plugins/forge-sdlc/', import.meta.url)));
-const { GATES, GROUPS, HIDDEN, LOOP, MOD_COMMANDS, bundledGroup, commandGroups, loopProse, newestVersionFirst, parseAgent, parseSkill } =
+const { GATES, GROUPS, HIDDEN, LOOP, MOD_COMMANDS, bundledGroup, commandGroups, loopProse, parseAgent, parseSkill } =
   await import('../plugins/forge-sdlc/hooks/forge/help.ts');
 const { resolveRoster, resolveWorkflow } = await import('../plugins/forge-sdlc/hooks/roster.mjs');
 const { parseLock, shippedOf } = await import('../plugins/forge-sdlc/hooks/lock.mjs');
@@ -149,8 +149,4 @@ test('every command the mod registers is a row of MOD_COMMANDS, and every row is
   for (const command of rows)
     assert.ok(registered.has(command.slice(1)), `MOD_COMMANDS lists ${command}, which no hooks source registers`);
   assert.equal(new Set(rows).size, rows.length, 'each command once');
-});
-
-test('newestVersionFirst orders version directories by number, not by text', () => {
-  assert.deepEqual(newestVersionFirst(['1.9.2', '1.10.0', '0.2.0']), ['1.10.0', '1.9.2', '0.2.0']);
 });

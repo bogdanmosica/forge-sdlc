@@ -4,7 +4,6 @@
 // load it with its types stripped (tests/forge-help.test.mjs).
 
 export const PLUGIN = 'forge-sdlc';
-export const UPSTREAM = 'mattpocock-skills';
 
 export type Skill = { name: string; description: string; hint?: string };
 export type Row = { command: string; hint?: string; description: string };
@@ -208,12 +207,6 @@ export function commandGroups(skills: Skill[]): Group[] {
   return groups.filter((g) => g.rows.length > 0);
 }
 
-// mattpocock-skills' commands, by name.
-export const upstreamGroup = (skills: Skill[]): Group => ({
-  title: UPSTREAM,
-  rows: [...skills].sort((a, b) => a.name.localeCompare(b.name)).map((s) => row(UPSTREAM, s)),
-});
-
 // A bundled skill as UPSTREAM.lock names it: wrapped (upstream/<name>/, read by
 // the frame, never a command) or shipped (skills/<name>/, a forge-sdlc command).
 export type BundledSkill = Skill & { kind: 'wrapped' | 'shipped' };
@@ -404,7 +397,3 @@ function lines(wf: LoopWorkflow, W: number): LoopRow[] {
   }
   return out;
 }
-
-// Version directories newest first (`1.10.0` before `1.9.2`).
-export const newestVersionFirst = (versions: string[]): string[] =>
-  [...versions].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
