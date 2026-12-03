@@ -88,3 +88,22 @@ test('init step 4: creates the five wayfinder labels on GitHub, idempotently (re
   assert.match(body, /`map`, `research`, `prototype`, `grilling` and `task`/);
   assert.match(body, /Done when [^\n]*`gh label list --search wayfinder:` shows all five labels/);
 });
+
+/** Step 1, the precondition: from its heading to the next `## ` heading. */
+const precondition = () => {
+  const m = /^## 1\. Precondition\n[\s\S]*?(?=^## )/m.exec(body);
+  assert.ok(m, 'a ## 1. Precondition section');
+  return m[0];
+};
+
+test('init sends no one to another plugin: no mattpocock-skills command in the skill', () => {
+  assert.doesNotMatch(skill, /mattpocock-skills/, 'neither the description nor the body names the official plugin');
+});
+
+test('init step 1: a host without docs/agents/issue-tracker.md gets the bundled setup run first, read by file', () => {
+  const step = precondition();
+  assert.match(step, /`docs\/agents\/issue-tracker\.md`/);
+  assert.match(step, /`node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/skill-path\.mjs" setup-matt-pocock-skills`/);
+  assert.match(step, /`## Process`/, 'the heading the lock lists for setup-matt-pocock-skills');
+  assert.match(step, /then (?:go on|continue)[^\n]*step 2|then [^\n]*\*\*Derive\*\*/i, 'init goes on after the setup, never stops for another command');
+});

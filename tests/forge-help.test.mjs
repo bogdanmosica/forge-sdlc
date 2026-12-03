@@ -118,6 +118,7 @@ test('the loop prose says the front door resumes a stopped effort, and that Gate
   assert.match(you('build'), /code owner/);
   assert.match(you('watch'), /agent teams enabled/);
   assert.match(you('setup'), /\/forge-sdlc:init/);
+  assert.doesNotMatch(you('setup'), /mattpocock-skills/, 'setup is forge-sdlc:init alone, no second plugin');
 });
 
 test("one group is flagged for the mod's own commands, and commandGroups puts them there whatever it is titled", () => {
