@@ -75,6 +75,7 @@ import { addStep, compactTokens, MAIN } from './run-pane/usage';
 import { HOST_CONFIG, parseForgeConfig } from './run-pane/config';
 import type { ForgeConfig } from './run-pane/config';
 import { entryFor, frontmatterOf, overrides, parseRouting, pluginRoleOf } from './run-pane/routing';
+import { parseLock, shippedOf } from './lock.mjs';
 import { resolveRoster } from './roster.mjs';
 import { GENERAL, crewNameOf, displayNameOf, hasCrewName, nameAt, parseCrew, withCrewName } from './run-pane/crew';
 import { begun, diffDirOf, doingOf, elapsedText, ended } from './run-pane/activity';
@@ -212,6 +213,13 @@ async function sayOnce(
   if (unsaid.length) $.ui.toast(`forge-sdlc: ${unsaid.join(' · ')}`);
 }
 
+// The skills UPSTREAM.lock ships as forge-sdlc:<name>, so the roster reads a host's old
+// mattpocock-skills:<name> as the new name and says so; none when the lock cannot be read.
+async function shippedSkills($: EngineInterface): Promise<string[]> {
+  const text = await readOrUndefined($, `${$.plugin.root}/UPSTREAM.lock`);
+  return text === undefined ? [] : shippedOf(parseLock(text));
+}
+
 // The official mattpocock-skills plugin still enabled in a scope `claude plugin
 // uninstall` takes: each scope's `enabledPlugins` read alone (the one key the
 // check needs; the merge would not say which scope), a scope that cannot be read
@@ -237,7 +245,7 @@ async function officialStillEnabled($: EngineInterface): Promise<string[]> {
 // offered anything, so none is reported yet.
 async function readRouting($: EngineInterface, config: ForgeConfig | undefined, atSpawn: boolean) {
   const table = parseRouting(config);
-  const roster = resolveRoster(await readOrUndefined($, ROSTER_FILE), config);
+  const roster = resolveRoster(await readOrUndefined($, ROSTER_FILE), config, { shipped: await shippedSkills($) });
   if (atSpawn) swapsChecked = true;
   const unoffered = swapsChecked
     ? Object.entries(roster.roles)

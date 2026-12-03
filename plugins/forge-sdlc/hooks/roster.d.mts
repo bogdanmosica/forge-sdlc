@@ -67,7 +67,11 @@ export declare const STOPS: readonly ['open', 'flagged', 'risk-high', 'attended'
 export declare function isModel(v: unknown): v is string;
 export declare function isEffort(v: unknown): v is Effort;
 export declare function parseYamlSubset(text: string): { value: unknown; errors: YamlError[] };
-export declare function resolveRoster(yamlText: string | undefined, forgeConfig: ForgeConfig | undefined): Roster;
+export declare function resolveRoster(
+  yamlText: string | undefined,
+  forgeConfig: ForgeConfig | undefined,
+  options?: { shipped?: string[] },
+): Roster;
 export declare function resolveWorkflow(
   workflowText: string | undefined,
   roster: Roster | undefined,

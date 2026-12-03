@@ -34,6 +34,7 @@ import type { Agent, Group, LoopTone, Skill } from './forge/help';
 import { HOST_CONFIG, parseForgeConfig } from './run-pane/config';
 import { readMap } from './run-pane/tracker';
 import { projectDir } from './run-pane/project-dir';
+import { parseLock, shippedOf } from './lock.mjs';
 import { resolveRoster, resolveWorkflow } from './roster.mjs';
 
 const PANE = 'forge';
@@ -169,13 +170,15 @@ async function hostLoop(
   $: EngineInterface,
   agents: Agent[],
 ): Promise<{ roster?: ForgeRoster; workflow: ForgeWorkflow }> {
-  const [yaml, md, text, effort] = await Promise.all([
+  const [yaml, md, text, effort, lock] = await Promise.all([
     readOrUndefined($, ROSTER_FILE),
     readOrUndefined($, HOST_CONFIG),
     readOrUndefined($, `${$.plugin.root}/workflow.yaml`),
     newestEffort($),
+    readOrUndefined($, `${$.plugin.root}/UPSTREAM.lock`),
   ]);
-  const resolved = resolveRoster(yaml, md === undefined ? undefined : parseForgeConfig(md));
+  const shipped = lock === undefined ? [] : shippedOf(parseLock(lock));
+  const resolved = resolveRoster(yaml, md === undefined ? undefined : parseForgeConfig(md), { shipped });
   const agentModels = Object.fromEntries(agents.flatMap((a) => (a.model ? [[`forge-sdlc:${a.name}`, a.model]] : [])));
   const { stages, policy, maxParallelSlices, effort: at } = resolveWorkflow(text, resolved, { agentModels, effort });
   const { roles, slots, policy: skills } = resolved;

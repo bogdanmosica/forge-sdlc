@@ -259,7 +259,7 @@ test('implementer: Opus high, everything but Agent and AskUserQuestion', () => {
 test('implementer: worktree on the effort tip, tdd through the Skill tool, tracer bullets, small conventional commits', () => {
   const { body } = frontmatter(read(IMPLEMENTER));
   assert.match(body, /merge-base/);
-  assert.match(body, /mattpocock-skills:tdd/);
+  assert.match(body, /forge-sdlc:tdd/);
   assert.match(body, /tracer bullet/i);
   assert.match(body, /conventional/i);
   assert.match(body, /merge[^\n]*effort[^\n]*tip|effort[^\n]*tip[^\n]*merge/i);

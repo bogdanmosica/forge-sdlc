@@ -25,7 +25,7 @@ allow:
 
 - Every key is optional except `version`. The grammar is a strict YAML subset: 2-space maps, scalar lists (block or one-line flow), plain and quoted scalars, booleans, integers, null and comments. Anchors, aliases, tags, merge keys, block scalars, multi-line flow, several documents, tabs and duplicate keys are each rejected with an error naming the line.
 - `roles.<role>`: the seven roles are the whole set. `agent` is the Agent-tool type that fills the role. `model` is an alias Claude Code accepts (`opus`, `sonnet`, `haiku`, `fable`, `best`, `default`, `opusplan`, `inherit`) or a full id (`claude-opus-5-5`, with or without the `[1m]` suffix); pin full ids on a third-party provider, where an alias resolves to another version. `effort` is `low`, `medium`, `high`, `xhigh` or `max`. Any one field alone is enough.
-- `slots`: the six slots are the whole set. Required, swap only: `implementer.tdd` (default `mattpocock-skills:tdd`), `prototyper.prototype` (`mattpocock-skills:prototype`) and `grilling` (`mattpocock-skills:grilling`). Optional, swap or `disabled`: `spec-writer.codebase-design` (`mattpocock-skills:codebase-design`), `domain-modeling` (`mattpocock-skills:domain-modeling`), and `policy`, a list of skills (default: forge.md's deprecated `## Policy skills`, then none). The `## Slots` section of ROLES.md is the rule each call site follows.
+- `slots`: the six slots are the whole set. Required, swap only: `implementer.tdd` (default `forge-sdlc:tdd`), `prototyper.prototype` (`forge-sdlc:prototype`) and `grilling` (`forge-sdlc:grilling`). Optional, swap or `disabled`: `spec-writer.codebase-design` (`forge-sdlc:codebase-design`), `domain-modeling` (`forge-sdlc:domain-modeling`), and `policy`, a list of skills (default: forge.md's deprecated `## Policy skills`, then none). The `## Slots` section of ROLES.md is the rule each call site follows.
 - `allow.agents`, `allow.skills`: further names `roster-guard` lets through under `enforce: true`.
 - `bin/roster.mjs <slot> --project <host>` prints the slot's skill or `disabled`, and for `policy` the names comma-separated or `none`; `bin/roster.mjs --project <host>` prints the whole resolved roster as JSON with its `problems`.
 
@@ -43,6 +43,12 @@ Three sections of `docs/agents/forge.md` are deprecated and still read through 0
 - `## Gates: spec only-on-open is deprecated; move it to workflow.gates.spec: policy in docs/agents/forge.yaml`
 - `## Gates: spec always is deprecated and has no docs/agents/forge.yaml equivalent; Gate 2 follows workflow.policy`
 - `## Routing: model.Explore is deprecated and has no docs/agents/forge.yaml equivalent; it stops working when ## Routing is removed`: a bullet for an agent type that is no role (`Explore`, or any other type verbatim) works only through the deprecated section.
+
+Since 0.10.0 forge-sdlc ships Matt's skills it builds on as its own `forge-sdlc:<name>` (the `shipped` lines of `UPSTREAM.lock`), and the slot defaults read `forge-sdlc:<name>`. A `mattpocock-skills:<name>` whose `<name>` the lock ships, written in a slot, `slots.policy`, `allow.skills` or the deprecated `## Policy skills`, still resolves, to `forge-sdlc:<name>`, until 0.11.0, with one band line each:
+
+- `roster: slots.implementer.tdd "mattpocock-skills:tdd" is deprecated; read as forge-sdlc:tdd until 0.11.0, write forge-sdlc:tdd instead`
+
+A `mattpocock-skills:<name>` the lock does not ship is left as written and needs the official plugin installed.
 
 ## Invalid entries
 
@@ -63,7 +69,7 @@ An invalid `## Routing` bullet, while the section lasts, is toasted as before (`
 `roster-guard` is a PreToolUse command hook on `Agent|Skill`. With no forge.yaml, or an `enforce` other than the literal `true`, it gives no decision. Under `enforce: true`:
 
 - An Agent call passes when its `subagent_type` (absent reads as `general-purpose`) is a role default `forge-sdlc:<role>`, a role's `agent`, or in `allow.agents`.
-- A Skill call passes when its `skill` is a slot's skill, a `policy` entry, any `forge-sdlc:*` skill, or in `allow.skills`.
+- A Skill call passes when its `skill` is a slot's skill, a `policy` entry, one of forge's own skills (a `forge-sdlc:<name>` the lock does not list as shipped), or in `allow.skills`. A shipped skill (`forge-sdlc:tdd`, `forge-sdlc:grilling`, ...) is judged like any other: it passes only when the roster accounts for it, so `implementer.tdd` filled with another skill denies `forge-sdlc:tdd`.
 - A plugin-qualified entry matches exactly; a bare entry matches that name with or without any plugin prefix, so `allow.agents: [reviewer]` lets every plugin's `reviewer` through.
 - Every other call is denied, the lead's and the members' alike, with a fixed reason that names the file and the keys to change, never the matched value.
 
