@@ -1,6 +1,6 @@
 # Spec extras
 
-What forge-sdlc adds to Matt's `to-spec` template. The template itself is read from the upstream file (`node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" to-spec`) and used unmodified; this file holds only the frame around it.
+What forge-sdlc adds to Matt's `to-spec` template. The template itself is the bundled `to-spec`, read through `skill-path` (`node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" to-spec`); this file holds only the frame around it.
 
 ## Frontmatter
 

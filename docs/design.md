@@ -33,7 +33,7 @@ Matt's skills already cover the procedures of each stage: `grilling` and `wayfin
 3. Matt's skills are the procedures, bundled as forge's own copies. The plugin names the skill and adds the frame; it never re-implements a procedure in a frame file, and an edit to a copy is kept only when evals show it no worse.
 4. Works on a solo repo with no remote (local tracker) and on a GitHub repo (`gh`), from the same host config.
 
-Decision (design rule 3): the rule was "Matt's skills used unmodified" while they were a dependency; bundled, they are forge's own copies, and the rule keeps the frame apart from the procedure instead ([ADR 0029](adr/0029-matt-pocock-skills-bundled-as-forges-own-copies.md)).
+Decision (design rule 3): while they were a dependency the rule kept Matt's skills exactly as published; bundled, they are forge's own copies, and the rule keeps the frame apart from the procedure instead ([ADR 0029](adr/0029-matt-pocock-skills-bundled-as-forges-own-copies.md)).
 
 ### Non-goals (v1)
 

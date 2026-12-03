@@ -14,11 +14,11 @@ argument-hint: "<idea> | #issue | <slug>"
 - `node "${CLAUDE_PLUGIN_ROOT}/bin/forge-config.mjs"` prints the host config; exit 1 stops with its line (run `/forge-sdlc:init`). Keep the default branch and the `risk.high` globs.
 - `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" wayfinder` prints the procedure's file; read it whole. Exit 2 stops with the line it printed.
 
-Done when the idea is in hand, the config printed and the upstream file read.
+Done when the idea is in hand, the config printed and the bundled `wayfinder` read.
 
 ## 2. Name the Destination
 
-Upstream's `Chart the map` step 1, through the `grilling` slot's skill (default `forge-sdlc:grilling`, printed by `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" grilling --project .`) and the `domain-modeling` slot's (default `forge-sdlc:domain-modeling`, printed by `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" domain-modeling --project .`), per the [slot rule](../build/ROLES.md#slots): the human answers every question themselves. The **Destination** is written under the playbook's intent headings, so it becomes the intent later without a rewrite:
+The bundled `wayfinder`'s `Chart the map` step 1, through the `grilling` slot's skill (default `forge-sdlc:grilling`, printed by `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" grilling --project .`) and the `domain-modeling` slot's (default `forge-sdlc:domain-modeling`, printed by `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" domain-modeling --project .`), per the [slot rule](../build/ROLES.md#slots): the human answers every question themselves. The **Destination** is written under the playbook's intent headings, so it becomes the intent later without a rewrite:
 
 ```markdown
 ## Destination
@@ -34,19 +34,19 @@ Derive `<slug>` (kebab-case) from the map title. Done when the human confirms th
 
 ## 3. Chart the map on feat/<slug>
 
-Upstream's `Chart the map` steps 2–5, with these frame rules in place of its own:
+The bundled `wayfinder`'s `Chart the map` steps 2–5, with these frame rules in place of its own:
 
-- **The map body is a file.** `git switch -c feat/<slug> <default branch>`, then write `docs/efforts/<slug>/map.md`: artifact frontmatter (`effort`, `stage: map`, `status: draft`, `risk: normal`, `updated`), then upstream's map body with the Destination above. Commit it alone as the effort's first commit: `map(<slug>): chart`.
+- **The map body is a file.** `git switch -c feat/<slug> <default branch>`, then write `docs/efforts/<slug>/map.md`: artifact frontmatter (`effort`, `stage: map`, `status: draft`, `risk: normal`, `updated`), then the procedure's map body with the Destination above. Commit it alone as the effort's first commit: `map(<slug>): chart`.
 - **Tickets live on the tracker**, per `docs/agents/issue-tracker.md` ("Wayfinding operations"): the map issue labelled `wayfinder:map` holds a link to `docs/efforts/<slug>/map.md` and a one-line gist, never the body. Each ticket is a child with its `wayfinder:<type>` label and native blocking edges.
 - **No fog is a small effort**: a map with a Destination and no tickets. Continue at step 5.
-- **Research findings** commit on `feat/<slug>` under `docs/research/<slug>/`, in place of upstream's throwaway branch.
+- **Research findings** commit on `feat/<slug>` under `docs/research/<slug>/`, in place of the procedure's throwaway branch.
 - State: `stage: map`, `gate: none` (as in step 6).
 
 Done when `git log --oneline feat/<slug>` shows the map commit first and every specifiable ticket is on the tracker.
 
 ## 4. Work the map
 
-Upstream's `Work through the map`, in this session, ticket after ticket, until the frontier is empty; the frame lifts its per-session ticket limit. An agent below is a [member call](../build/MEMBERS.md) and this session its lead: read that file by path, which keeps its plugin-root variable unresolved, and Bash has no such variable: read each one in it as `${CLAUDE_PLUGIN_ROOT}`. Who resolves each type:
+The bundled `wayfinder`'s `Work through the map`, in this session, ticket after ticket, until the frontier is empty; the frame lifts its per-session ticket limit. An agent below is a [member call](../build/MEMBERS.md) and this session its lead: read that file by path, which keeps its plugin-root variable unresolved, and Bash has no such variable: read each one in it as `${CLAUDE_PLUGIN_ROOT}`. Who resolves each type:
 
 | Label | Resolved by | How |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Upstream's `Work through the map`, in this session, ticket after ticket, until t
 | `wayfinder:prototype` | `forge-sdlc:prototyper`, a [member call](../build/MEMBERS.md), role `prototyper`, foreground under a plain lead, that passes `isolation: "worktree"` on the call, so it runs in its own worktree under any lead; one at a time | prompt: the ticket pointer and its question, and the host project dir (the folder holding `docs/agents/forge.md`), since its own worktree cannot resolve the host; the human reacts to the verdict before the ticket closes |
 | `wayfinder:task` | this session | done by the agent where it can, else a checklist the human works |
 
-Each resolution: the answer on the ticket, the ticket closed, its gist in the map's Decisions so far, fog graduated per upstream. Then re-commit `map.md` (and any research note): `map(<slug>): <ticket name>`.
+Each resolution: the answer on the ticket, the ticket closed, its gist in the map's Decisions so far, fog graduated as the procedure says. Then re-commit `map.md` (and any research note): `map(<slug>): <ticket name>`.
 
 Done when the tracker's frontier query for the map returns no open ticket and every resolution is committed.
 
