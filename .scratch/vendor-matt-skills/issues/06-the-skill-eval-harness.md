@@ -1,7 +1,7 @@
 # vendor-matt-skills-06: The skill-eval harness
 
 Labels: ready-for-agent
-Status: open
+Status: resolved
 Blocked by: 05
 Spec: `docs/efforts/vendor-matt-skills/spec.md`
 
@@ -32,3 +32,7 @@ The `skills` suite's `wayfinder` and `tdd` cases parse and scaffold, and the eva
 - recommended: `base <skill>` reads the upstream text where the refresh script does, `MATT_SKILLS_SRC` or a fresh clone of the lock's `repo:`; the engine hands a scaffold no `MATT_SKILLS_SRC`, so an engine run clones, and `tests/evals.test.mjs` serves a stand-in clone through it (source: spec, the skill-eval harness; evals/lib/host.sh header)
 - recommended: the plugin arm and its `-base` pair carry no `type: baseline` grader; the two arms are compared by their case scores, the `-base` case's score being the baseline. The engine's `baseline` grader takes a `baseline_file`, a frozen trajectory inside the suite or the plugin, and has a judge compare the run against it; it cannot name another case's run, and until a paid run records a trajectory there is no file for it to read (source: the engine's grader schema `{type: baseline, baseline_file, criteria}` in claude 2.1.335; the spec's fallback, Assumptions to confirm)
 - open: plan.md `#### 06` still carries the `--suite` proof, which the spec-frozen hook denies editing in stage build; the coordinator owns that change
+
+## Answer
+
+Merged 393b54b. Review record: `.forge/review/vendor-matt-skills-06.md` (clean after one fix round).
