@@ -129,8 +129,8 @@ test('README, contracts, how-it-works and the glossary drop the dependency, the 
 
 const lockBases = () => [...new Set(read(plugin, 'UPSTREAM.lock').split('\n').map((l) => /^[a-z][a-z-]*: (?:wrapped|shipped) (v[^@\s]+)@([0-9a-f]{40}) /.exec(l)).filter(Boolean).map((m) => `${m[1]}@${m[2]}`))];
 const ownSkills = () => {
-  const bundled = new Set(lockNames());
-  return readdirSync(path.join(plugin, 'skills')).filter((d) => !bundled.has(d));
+  const shipped = new Set(read(plugin, 'UPSTREAM.lock').split('\n').map((l) => /^([a-z][a-z-]*): shipped /.exec(l)?.[1]).filter(Boolean));
+  return readdirSync(path.join(plugin, 'skills')).filter((d) => !shipped.has(d));
 };
 const mdUnder = (dir) => readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.md')).map((f) => path.join(dir, f));
 
