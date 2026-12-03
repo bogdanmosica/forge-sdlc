@@ -164,3 +164,17 @@ test('a clean merge: a forge edit and a non-overlapping upstream edit both survi
   assert.equal(git(f.repo, 'diff', '--cached', '--name-only'), '', 'nothing staged');
   assert.doesNotMatch(r.stdout, /conflict/);
 });
+
+test('an overlapping edit leaves conflict markers and exits 1 with the conflicted files listed', () => {
+  const f = fixture({ overlap: true });
+  const head = git(f.repo, 'rev-parse', 'HEAD');
+  const r = refresh(f, ['v1.1.0']);
+  assert.equal(r.status, 1, r.stderr);
+  const beta = read(f, 'skills/beta/SKILL.md');
+  assert.match(beta, /^<<<<<<< forge\nbeta line 10, forge edit\n=======\nbeta line 10, upstream edit\n>>>>>>> v1\.1\.0$/m);
+  assert.match(r.stdout, /^conflict: plugins\/forge-sdlc\/skills\/beta\/SKILL\.md$/m);
+  assert.doesNotMatch(r.stdout, /conflict: .*alpha/, 'the clean skill is not listed');
+  assert.match(read(f, 'upstream/alpha/SKILL.md'), /alpha line 10, upstream edit/);
+  assert.match(read(f, 'UPSTREAM.lock'), new RegExp(`^beta: shipped v1\\.1\\.0@${f.target} `, 'm'), 'the base moves even with conflicts');
+  assert.equal(git(f.repo, 'rev-parse', 'HEAD'), head, 'no commit');
+});
