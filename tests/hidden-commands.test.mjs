@@ -11,7 +11,8 @@ const { HIDDEN_COMMANDS, UPSTREAM_PLUGIN, hiddenMatcher, isHiddenCommand } = awa
 );
 
 test('the hidden list is the skills UPSTREAM.lock names plus pr', () => {
-  const expected = new Set([...Object.keys(readLock().skills), 'pr']);
+  // The wrapped skills whose headings the frame reads, plus pr (handoff was never hidden).
+  const expected = new Set([...Object.entries(readLock().skills).filter(([, s]) => s.kind === 'wrapped' && s.headings.length > 0).map(([name]) => name), 'pr']);
   assert.deepEqual(new Set(HIDDEN_COMMANDS), expected);
   assert.equal(HIDDEN_COMMANDS.length, expected.size); // no name twice
 });

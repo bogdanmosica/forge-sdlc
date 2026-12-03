@@ -11,7 +11,7 @@ argument-hint: <slug>
 
 - The checkout is on `feat/<slug>` and `docs/efforts/<slug>/intent.md` is committed there (`git log -1 -- docs/efforts/<slug>/intent.md` prints a commit).
 - `intent.md` has no `open:` assumption line. Each one is a question only the owner settles: print every `open:` line verbatim and stop; the owner answers by editing intent.md (`recommended:` with a source), then reruns this command.
-- `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" to-spec` prints the to-spec file. Exit 1 stops with the install line it printed.
+- `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" to-spec` prints the to-spec file. Exit 2 stops with the line it printed.
 - `node "${CLAUDE_PLUGIN_ROOT}/bin/workflow.mjs" --gate spec --project .` prints Gate 2's `{ key, n, mode, source, stops }`; keep it, read as the [gate policy](../wayfinder/GATE-POLICY.md) says.
 - The spec-writer has no Bash, so resolve its slots for it, per the [slot rule](../build/ROLES.md#slots): the `spec-writer.codebase-design` slot's skill (default `mattpocock-skills:codebase-design`, or `disabled`) is the line `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" spec-writer.codebase-design --project .` prints, and the policy skill list (comma-separated, or `none`) is the line `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" policy --project .` prints: the roster's `slots.policy`, with its fallback to the deprecated `## Policy skills` of `docs/agents/forge.md`.
 - The human typing this command, or the policy passing Gate 1 (mode `policy`), accepts Gate 1: when intent.md's frontmatter reads `status: draft`, set `status: accepted`; it commits with the spec in step 3.

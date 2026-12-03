@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { installedUpstream, skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
+import { skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
 
 const plugin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'forge-sdlc');
 const skill = readFileSync(path.join(plugin, 'skills', 'intent', 'SKILL.md'), 'utf8');
@@ -53,10 +53,9 @@ test('rewrites intent.md only while status: draft, the PR Intent section with it
   assert.match(skill, /intent\(<slug>\): /);
 });
 
-test('no line of the upstream grilling file is copied into the skill', (t) => {
-  const upstream = installedUpstream({ env: process.env, projectDir: path.resolve(plugin, '..', '..') });
-  const file = upstream && skillFile(upstream.root, 'grilling');
-  if (!file) return t.skip('set MATTPOCOCK_SKILLS_ROOT to the pocock-skills root to compare against the upstream file');
+test('no line of the bundled grilling file is copied into the skill', () => {
+  const file = skillFile('grilling');
+  assert.ok(file, 'the bundle ships grilling');
   for (const line of readFileSync(file, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l.length > 40)) {
     assert.ok(!skill.includes(line), `upstream line pasted: ${line}`);
   }

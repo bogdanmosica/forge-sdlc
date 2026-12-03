@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { installedUpstream, skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
+import { skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
 import { stepOf } from './support/skill.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -131,10 +131,9 @@ test('build: every linked file exists', () => {
 });
 
 for (const name of ['implement-spec', 'pr']) {
-  test(`build: no line of the upstream ${name} file is copied into the skill`, (t) => {
-    const upstream = installedUpstream({ env: process.env, projectDir: repo });
-    const file = upstream && skillFile(upstream.root, name);
-    if (!file) return t.skip('set MATTPOCOCK_SKILLS_ROOT to the pocock-skills root to compare against the upstream file');
+  test(`build: no line of the bundled ${name} file is copied into the skill`, () => {
+    const file = skillFile(name);
+    assert.ok(file, `the bundle wraps ${name}`);
     const skill = read(SKILL);
     const lines = readFileSync(file, 'utf8')
       .split('\n')

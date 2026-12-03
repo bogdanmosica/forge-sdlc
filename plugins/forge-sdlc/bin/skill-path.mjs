@@ -1,42 +1,31 @@
 #!/usr/bin/env node
-// Resolve an upstream skill file: `node bin/skill-path.mjs <skill>` prints the absolute path of
-// its SKILL.md in the installed mattpocock-skills plugin. The Skill tool refuses user-invoked
-// skills from inside a skill, so the loop's commands read the file this prints and follow it.
-//   --root     print the installed plugin's root instead
-//   --check    print the UPSTREAM.lock verdict as JSON; exit 1 unless `ok`
-// Exit 1 when the plugin is not installed (stderr names the install line), 2 when the plugin
-// has no such skill. MATTPOCOCK_SKILLS_ROOT points at a plugin root directly.
+// Resolve a bundled skill file: `node bin/skill-path.mjs <skill>` prints the absolute path of its
+// SKILL.md inside this plugin, under upstream/ for a wrapped skill and skills/ for a shipped one,
+// as UPSTREAM.lock lists it. The loop's commands read the file this prints and follow it.
+//   --root     print the plugin root instead
+// Exit 0 with the path; 2 for no argument or a name the lock does not list. It never reads an install.
 
-import { checkUpstream, INSTALL_LINE, installedUpstream, skillFile, UPSTREAM } from './upstream.mjs';
+import { LOCK_FILE, PLUGIN_ROOT, skillFile } from './upstream.mjs';
 
 const [arg] = process.argv.slice(2);
-const projectDir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 
-if (!arg || arg === '--help') {
-  process.stderr.write('usage: skill-path.mjs <skill> | --root | --check\n');
-  process.exit(arg ? 0 : 1);
+if (arg === '--help') {
+  process.stdout.write('usage: skill-path.mjs <skill> | --root\n');
+  process.exit(0);
 }
-
-if (arg === '--check') {
-  const verdict = checkUpstream({ projectDir });
-  process.stdout.write(`${JSON.stringify(verdict, null, 2)}\n`);
-  process.exit(verdict.status === 'ok' ? 0 : 1);
-}
-
-const installed = installedUpstream({ projectDir });
-if (!installed) {
-  process.stderr.write(`${UPSTREAM} is not installed. Install it: ${INSTALL_LINE}\n`);
-  process.exit(1);
+if (!arg) {
+  process.stderr.write('usage: skill-path.mjs <skill> | --root\n');
+  process.exit(2);
 }
 
 if (arg === '--root') {
-  process.stdout.write(`${installed.root}\n`);
+  process.stdout.write(`${PLUGIN_ROOT}\n`);
   process.exit(0);
 }
 
-const file = skillFile(installed.root, arg);
+const file = skillFile(arg);
 if (!file) {
-  process.stderr.write(`${UPSTREAM} ${installed.version ?? ''} has no skill "${arg}" under ${installed.root}/skills\n`);
+  process.stderr.write(`skill-path: "${arg}" is not a bundled skill in ${LOCK_FILE} (UPSTREAM.lock); use a name it lists\n`);
   process.exit(2);
 }
 process.stdout.write(`${file}\n`);

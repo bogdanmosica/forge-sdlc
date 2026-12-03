@@ -126,22 +126,3 @@ local_origin() {
   git remote add origin "$bare"
   git push -q origin main
 }
-
-# upstream: the installed mattpocock-skills copied into the workspace (readable inside the agent's
-# sandbox) and registered in the run's config dir, then `skill-path.mjs --check` must say ok, or
-# the scaffold fails. The source is found in your real home's registry (MATTPOCOCK_SKILLS_ROOT wins).
-upstream() {
-  local real_home src cfg version
-  real_home="$(eval echo "~$(id -un)")"
-  src="$(HOME="$real_home" node "$PLUGIN_ROOT/bin/skill-path.mjs" --root)"
-  mkdir -p .upstream
-  cp -R "$src/." .upstream/mattpocock-skills
-  version="$(node -p 'require("./.upstream/mattpocock-skills/.claude-plugin/plugin.json").version')"
-  cfg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
-  mkdir -p "$cfg/plugins"
-  cat > "$cfg/plugins/installed_plugins.json" <<JSON
-{ "version": 2, "plugins": { "mattpocock-skills@claude-plugins-official": [
-  { "scope": "user", "installPath": "$PWD/.upstream/mattpocock-skills", "version": "$version" } ] } }
-JSON
-  env -u MATTPOCOCK_SKILLS_ROOT CLAUDE_CONFIG_DIR="$cfg" node "$PLUGIN_ROOT/bin/skill-path.mjs" --check > /dev/null
-}

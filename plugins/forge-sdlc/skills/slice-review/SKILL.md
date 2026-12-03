@@ -16,7 +16,7 @@ Each Agent call below is a [member call](../build/MEMBERS.md), and the session r
 - The slice branch reads `slice/<slug>-<nn>`; take `<slug>` and `<nn>` from it. The effort branch, when omitted, is `feat/<slug>`. The worktree is the path `node "${CLAUDE_PLUGIN_ROOT}/bin/slice-worktree.mjs" <slug>-<nn> --project <project dir>` prints, beside the repository (the main checkout when that path does not exist).
 - Both refs resolve: `git rev-parse --verify <effort>` and `git rev-parse --verify <slice>`.
 - The diff `git diff <effort>...<slice>` (three dots: against the merge-base) is non-empty.
-- `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" code-review` prints the code-review file; exit 1 stops with the install line it printed.
+- `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" code-review` prints the code-review file; exit 2 stops with the line it printed.
 - The slice ticket: `slices["<slug>-<nn>"].ticket` in `.forge/state.json`, else row `<nn>` of `docs/efforts/<slug>/plan.md`.
 - The policy skills, for the reviewer, which has no Bash, per the [slot rule](../build/ROLES.md#slots): the line `node "${CLAUDE_PLUGIN_ROOT}/bin/roster.mjs" policy --project <project dir>` prints, comma-separated or `none`: the roster's `slots.policy`, with its fallback to the deprecated `## Policy skills` of `docs/agents/forge.md`.
 

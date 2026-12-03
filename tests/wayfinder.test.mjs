@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { installedUpstream, skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
+import { skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
 
 const plugin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'forge-sdlc');
 const skillDir = path.join(plugin, 'skills', 'wayfinder');
@@ -23,10 +23,9 @@ test('SKILL.md frontmatter: name, description, user-invoked, argument hint', () 
   assert.match(fm, /^argument-hint: "<idea> \| #issue \| <slug>"$/m);
 });
 
-test('follows the upstream wayfinder by file through the resolver and stops on exit 1 with the install line', () => {
-  assert.match(skill, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/skill-path\.mjs" wayfinder/);
-  assert.match(skill, /exit 1/);
-  assert.match(skill, /install line/i);
+test('follows the bundled wayfinder by file through the resolver and stops on exit 2 with the line it printed', () => {
+  assert.match(skill, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/skill-path\.mjs" wayfinder[^\n]*Exit 2 stops with the line it printed/);
+  assert.doesNotMatch(skill, /install line/i);
   assert.doesNotMatch(skill, /Skill tool[^\n]*mattpocock-skills:wayfinder/);
 });
 
@@ -131,10 +130,9 @@ test('the upstream procedure is not pasted: the frame points at the file', () =>
   assert.ok(skill.split('\n').length < 110, 'under one screen and a half');
 });
 
-test('no line of the upstream wayfinder file is copied into the skill', (t) => {
-  const upstream = installedUpstream({ env: process.env, projectDir: path.resolve(plugin, '..', '..') });
-  const file = upstream && skillFile(upstream.root, 'wayfinder');
-  if (!file) return t.skip('set MATTPOCOCK_SKILLS_ROOT to the pocock-skills root to compare against the upstream file');
+test('no line of the bundled wayfinder file is copied into the skill', () => {
+  const file = skillFile('wayfinder');
+  assert.ok(file, 'the bundle wraps wayfinder');
   const lines = readFileSync(file, 'utf8')
     .split('\n')
     .map((l) => l.trim())
