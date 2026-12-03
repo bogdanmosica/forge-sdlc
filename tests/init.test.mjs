@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { readLock } from '../plugins/forge-sdlc/bin/upstream.mjs';
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'forge-sdlc');
 const skillDir = path.join(root, 'skills', 'init');
 const read = (file) => readFileSync(file, 'utf8');
@@ -106,4 +108,21 @@ test('init step 1: a host without docs/agents/issue-tracker.md gets the bundled 
   assert.match(step, /`node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/skill-path\.mjs" setup-matt-pocock-skills`/);
   assert.match(step, /`## Process`/, 'the heading the lock lists for setup-matt-pocock-skills');
   assert.match(step, /then (?:go on|continue)[^\n]*step 2|then [^\n]*\*\*Derive\*\*/i, 'init goes on after the setup, never stops for another command');
+});
+
+
+test('init step 1: the bundled setup runs through ### 4. Write, its ### 5. Done skipped, and init goes on to step 2 Derive (review vendor-matt-skills-07 r0)', () => {
+  const step = precondition();
+  const headings = readLock().skills['setup-matt-pocock-skills'].headings;
+  for (const h of ['## Process', '### 4. Write', '### 5. Done']) {
+    assert.ok(headings.includes(h), `UPSTREAM.lock lists "${h}" for setup-matt-pocock-skills, so a bump re-reads it`);
+  }
+  assert.doesNotMatch(step, /`## Process` whole/, 'the whole Process ends in "setup is complete", a stop');
+  assert.match(step, /`## Process` through `### 4\. Write`/);
+  assert.match(step, /skip[^\n]*`### 5\. Done`/i);
+  assert.match(step, /`### 5\. Done`[^\n]*step 2[^\n]*\*\*Derive\*\*/);
+});
+
+test('init step 1 never says it asks nothing while it runs a setup that asks', () => {
+  assert.doesNotMatch(precondition(), /never asks/);
 });
