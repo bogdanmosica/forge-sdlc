@@ -1,8 +1,8 @@
 # Attribution
 
-forge-sdlc bundles Matt Pocock's skills, from [github.com/mattpocock/skills](https://github.com/mattpocock/skills), as its own copies: the wrapped ones under `plugins/forge-sdlc/upstream/`, the shipped ones under `plugins/forge-sdlc/skills/`. They were copied from the v1.3.1 release, commit `v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888`, and are used under the MIT License below.
+forge-sdlc bundles Matt Pocock's skills, from [github.com/mattpocock/skills](https://github.com/mattpocock/skills), as its own copies: the wrapped ones under `plugins/forge-sdlc/upstream/`, the shipped ones under `plugins/forge-sdlc/skills/`. They were copied from the v1.3.1 release, upstream base `v1.3.1@24fe0ef7737efae15c87225755e9f6f5965e4888`, and are used under the MIT License below.
 
-[`plugins/forge-sdlc/UPSTREAM.lock`](plugins/forge-sdlc/UPSTREAM.lock) is the list of the bundled skills, with each skill's upstream base (the release tag and commit it was last merged from) and upstream path. forge-sdlc changes its copies: `git log` on a skill's folder shows each change since its base, and `tools/refresh-matt-skills.sh` merges a newer release in. The frame around them (the stage skills, the agents, the hooks and the bin scripts) is forge-sdlc's own work.
+`plugins/forge-sdlc/UPSTREAM.lock` is the list of the bundled skills, with each skill's upstream base (the release tag and commit it was last merged from) and upstream path. forge-sdlc changes its copies: `git log` on a skill's folder shows each change since its base, and `tools/refresh-matt-skills.sh` merges a newer release in. The frame around them (the stage skills, the agents, the hooks and the bin scripts) is forge-sdlc's own work.
 
 This file sits at the repository root and, identical, in `plugins/forge-sdlc/`, so the notice travels with every install of the plugin.
 
