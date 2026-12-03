@@ -4,7 +4,6 @@
 // load it with its types stripped (tests/forge-help.test.mjs).
 
 export const PLUGIN = 'forge-sdlc';
-export const UPSTREAM = 'mattpocock-skills';
 
 export type Skill = { name: string; description: string; hint?: string };
 export type Row = { command: string; hint?: string; description: string };
@@ -17,6 +16,11 @@ export const GROUPS: { title: string; skills: string[]; mods?: true }[] = [
   { title: 'Loop', skills: ['wayfinder', 'spec', 'plan', 'build'] },
   { title: 'Setup', skills: ['init'] },
   { title: 'Tools', skills: ['help', 'status', 'intent', 'slice-review'], mods: true },
+  // The shipped skills: Matt's procedures bundled as forge-sdlc:<name> (UPSTREAM.lock).
+  {
+    title: 'Skills',
+    skills: ['tdd', 'prototype', 'grilling', 'domain-modeling', 'codebase-design', 'research', 'diagnosing-bugs', 'writing-for-agents'],
+  },
 ];
 
 // Skills run by agents only, or an alias kept one version: none today.
@@ -79,7 +83,7 @@ export const LOOP_START: LoopProse[] = [
   },
   {
     name: 'setup',
-    you: 'once per host, /mattpocock-skills:setup-matt-pocock-skills, then /forge-sdlc:init derives the proof commands and branches from the repo and writes docs/agents/forge.md; answer what the repo cannot tell: the tracker, the gate policy, the risk paths, the crew theme',
+    you: 'once per host, /forge-sdlc:init sets up the tracker and domain docs when the host has none, then derives the proof commands and branches from the repo and writes docs/agents/forge.md; answer what the repo cannot tell: the tracker, the gate policy, the risk paths, the crew theme',
   },
 ];
 
@@ -203,10 +207,18 @@ export function commandGroups(skills: Skill[]): Group[] {
   return groups.filter((g) => g.rows.length > 0);
 }
 
-// mattpocock-skills' commands, by name.
-export const upstreamGroup = (skills: Skill[]): Group => ({
-  title: UPSTREAM,
-  rows: [...skills].sort((a, b) => a.name.localeCompare(b.name)).map((s) => row(UPSTREAM, s)),
+// A bundled skill as UPSTREAM.lock names it: wrapped (upstream/<name>/, read by
+// the frame, never a command) or shipped (skills/<name>/, a forge-sdlc command).
+export type BundledSkill = Skill & { kind: 'wrapped' | 'shipped' };
+export const READ_BY_FORGE = '(read by forge)';
+
+// The m view: the bundled skills in the lock's order, a shipped one as its
+// command, a wrapped one by its bare name marked read by forge.
+export const bundledGroup = (skills: BundledSkill[]): Group => ({
+  title: 'Bundled',
+  rows: skills.map((s) =>
+    s.kind === 'shipped' ? row(PLUGIN, s) : { command: s.name, hint: READ_BY_FORGE, description: s.description },
+  ),
 });
 
 // The loop as the /forge loop tab draws it (terminal B), from the resolved
@@ -385,7 +397,3 @@ function lines(wf: LoopWorkflow, W: number): LoopRow[] {
   }
   return out;
 }
-
-// Version directories newest first (`1.10.0` before `1.9.2`).
-export const newestVersionFirst = (versions: string[]): string[] =>
-  [...versions].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));

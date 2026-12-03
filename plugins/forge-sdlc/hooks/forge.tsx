@@ -7,39 +7,38 @@
 //
 // `/forge` opens on the commands, `/forge agents` on the plugin's agents (read
 // from agents/*.md), `/forge loop` on the loop; `/forge-sdlc:help` opens it on
-// the commands. Buttons with hotkeys: c commands, a agents, l loop, m
-// mattpocock-skills' commands, x close. Draws on the terminal and the desktop
-// app.
+// the commands. Buttons with hotkeys: c commands, a agents, l loop, m the
+// bundled skills, x close. Draws on the terminal and the desktop app.
 //
-// mattpocock-skills, the plugin's dependency, lives in another marketplace's
-// cache (claude-plugins-official/mattpocock-skills/<version>/) and keeps its
-// skills one folder down, by category (skills/<category>/<name>/SKILL.md).
+// The bundled skills, forge's own copies of Matt Pocock's skills, are the ones
+// UPSTREAM.lock lists, each read from its SKILL.md under the plugin root: a
+// wrapped one in upstream/<name>/, a shipped one in skills/<name>/.
 import { atom, read, update } from 'claude-code';
 import type { CommandSpec, EngineInterface, On } from 'claude-code';
 import type { ForgeRoster, ForgeSkills, ForgeView, ForgeWorkflow } from './types';
 import {
   GATES,
-  UPSTREAM,
   agentRows,
+  bundledGroup,
   commandGroups,
   loopProse,
   loopRows,
-  newestVersionFirst,
   parseAgent,
   parseSkill,
   slotLines,
-  upstreamGroup,
 } from './forge/help';
-import type { Agent, Group, LoopTone, Skill } from './forge/help';
+import type { Agent, BundledSkill, Group, LoopTone, Skill } from './forge/help';
 import { HOST_CONFIG, parseForgeConfig } from './run-pane/config';
 import { readMap } from './run-pane/tracker';
 import { projectDir } from './run-pane/project-dir';
+import { parseLock, shippedOf } from './lock.mjs';
 import { resolveRoster, resolveWorkflow } from './roster.mjs';
 
 const PANE = 'forge';
 const USAGE =
   "Usage: /forge [loop | agents | close]. No argument opens the panel on the commands; agents on the plugin's agents; loop on how the loop runs and where you are needed; close closes it.";
-const OFFICIAL = 'claude-plugins-official';
+// Where a bundled skill of each kind lives under the plugin root (UPSTREAM.lock).
+const BUNDLED_FOLDER: Record<BundledSkill['kind'], string> = { wrapped: 'upstream', shipped: 'skills' };
 // The host's roster, beside its config, read against the session folder as HOST_CONFIG is.
 const ROSTER_FILE = 'docs/agents/forge.yaml';
 // The run state the loop is positioned from, read in the host dir as the run pane reads it.
@@ -57,13 +56,11 @@ const TONE: Record<LoopTone, { color?: string; bold?: boolean; dimColor?: boolea
   note: { color: 'yellow' },
 };
 
-const view = atom({ plugin: 'forge-sdlc', key: 'forgeView' } as const, { tab: 'commands', upstream: false } as ForgeView);
+const view = atom({ plugin: 'forge-sdlc', key: 'forgeView' } as const, { tab: 'commands', bundled: false } as ForgeView);
 const skills = atom(
   { plugin: 'forge-sdlc', key: 'forgeSkills' } as const,
-  { plugin: [], upstream: [], agents: [] } as ForgeSkills,
+  { plugin: [], bundled: [], agents: [] } as ForgeSkills,
 );
-
-const parentOf = (path: string) => path.replace(/\/[^/]+\/?$/, '');
 
 // The folder names under `dir`; none when it cannot be listed.
 async function namesIn($: EngineInterface, dir: string): Promise<string[]> {
@@ -91,33 +88,22 @@ async function skillsUnder($: EngineInterface, dir: string): Promise<Skill[]> {
 // The plugin's skills, `dir/skills/<name>/SKILL.md`.
 const skillsIn = ($: EngineInterface, dir: string) => skillsUnder($, `${dir}/skills`);
 
-// An upstream release's skills, one folder down by category:
-// `dir/skills/<category>/<name>/SKILL.md`. A category's README is left out.
-async function categorisedSkillsIn($: EngineInterface, dir: string): Promise<Skill[]> {
-  const categories = await namesIn($, `${dir}/skills`);
-  const found = await Promise.all(categories.map((c) => skillsUnder($, `${dir}/skills/${c}`)));
-  return found.flat();
-}
-
-// mattpocock-skills from the install cache: the official marketplace beside
-// this plugin's (cache/<marketplace>/<plugin>/<version>/), else under the
-// home's cache when the plugin runs from a checkout; the newest version with skills.
-async function upstreamSkills($: EngineInterface): Promise<Skill[]> {
-  const beside = `${parentOf(parentOf(parentOf($.plugin.root)))}/${OFFICIAL}/${UPSTREAM}`;
-  let home: string | undefined;
-  try {
-    home = (await $.env.get('HOME')) ?? undefined;
-  } catch {
-    home = undefined;
-  }
-  const candidates = [beside, ...(home ? [`${home.replace(/\/+$/, '')}/.claude/plugins/cache/${OFFICIAL}/${UPSTREAM}`] : [])];
-  for (const cached of candidates) {
-    for (const v of newestVersionFirst(await namesIn($, cached))) {
-      const found = await categorisedSkillsIn($, `${cached}/${v}`);
-      if (found.length) return found;
-    }
-  }
-  return [];
+// The bundled skills, in UPSTREAM.lock's order, each from its own SKILL.md
+// under the plugin root; none without the lock, and a skill of another kind or
+// with an unreadable SKILL.md is left out.
+async function bundledSkills($: EngineInterface): Promise<BundledSkill[]> {
+  const text = await readOrUndefined($, `${$.plugin.root}/UPSTREAM.lock`);
+  if (text === undefined) return [];
+  const parsed = await Promise.all(
+    Object.entries(parseLock(text).skills).map(async ([name, entry]) => {
+      const kind = entry.kind;
+      if (kind !== 'wrapped' && kind !== 'shipped') return null;
+      const file = await readOrUndefined($, `${$.plugin.root}/${BUNDLED_FOLDER[kind]}/${name}/SKILL.md`);
+      const skill = file === undefined ? null : parseSkill(file);
+      return skill ? { ...skill, kind } : null;
+    }),
+  );
+  return parsed.filter((s): s is BundledSkill => s !== null);
 }
 
 // The plugin's agents, each from its agents/<name>.md; an unreadable one is left out.
@@ -169,13 +155,15 @@ async function hostLoop(
   $: EngineInterface,
   agents: Agent[],
 ): Promise<{ roster?: ForgeRoster; workflow: ForgeWorkflow }> {
-  const [yaml, md, text, effort] = await Promise.all([
+  const [yaml, md, text, effort, lock] = await Promise.all([
     readOrUndefined($, ROSTER_FILE),
     readOrUndefined($, HOST_CONFIG),
     readOrUndefined($, `${$.plugin.root}/workflow.yaml`),
     newestEffort($),
+    readOrUndefined($, `${$.plugin.root}/UPSTREAM.lock`),
   ]);
-  const resolved = resolveRoster(yaml, md === undefined ? undefined : parseForgeConfig(md));
+  const shipped = lock === undefined ? [] : shippedOf(parseLock(lock));
+  const resolved = resolveRoster(yaml, md === undefined ? undefined : parseForgeConfig(md), { shipped });
   const agentModels = Object.fromEntries(agents.flatMap((a) => (a.model ? [[`forge-sdlc:${a.name}`, a.model]] : [])));
   const { stages, policy, maxParallelSlices, effort: at } = resolveWorkflow(text, resolved, { agentModels, effort });
   const { roles, slots, policy: skills } = resolved;
@@ -186,13 +174,13 @@ async function hostLoop(
 }
 
 async function loadSkills($: EngineInterface): Promise<void> {
-  const [plugin, upstream, agents] = await Promise.all([
+  const [plugin, bundled, agents] = await Promise.all([
     skillsIn($, $.plugin.root),
-    upstreamSkills($),
+    bundledSkills($),
     agentsIn($, $.plugin.root),
   ]);
   const { roster, workflow } = await hostLoop($, agents);
-  await update($, skills, () => ({ plugin, upstream, agents, workflow, ...(roster ? { roster } : {}) }));
+  await update($, skills, () => ({ plugin, bundled, agents, workflow, ...(roster ? { roster } : {}) }));
 }
 
 // Opens the panel on a tab, the skills and agents read afresh.
@@ -251,7 +239,7 @@ export function registerForge(on: On): void {
     const cols = Math.max(24, e.props.bodyColumns);
     const groups: Group[] = [
       ...commandGroups(s.plugin),
-      ...(v.upstream && s.upstream.length ? [upstreamGroup(s.upstream)] : []),
+      ...(v.bundled && s.bundled.length ? [bundledGroup(s.bundled)] : []),
     ];
     const toggle = (tab: ForgeView['tab']) => {
       void update($, view, (cur) => ({ ...cur, tab }));
@@ -332,13 +320,13 @@ export function registerForge(on: On): void {
           <Button key="commands-tab" label="commands" hotkey="c" onPress={() => toggle('commands')} />
           <Button key="agents-tab" label="agents" hotkey="a" onPress={() => toggle('agents')} />
           <Button key="loop-tab" label="loop" hotkey="l" onPress={() => toggle('loop')} />
-          {v.tab === 'commands' && s.upstream.length > 0 && (
+          {v.tab === 'commands' && s.bundled.length > 0 && (
             <Button
-              key="upstream"
-              label={v.upstream ? `hide ${UPSTREAM}` : `${UPSTREAM} (${s.upstream.length})`}
+              key="bundled"
+              label={v.bundled ? 'hide bundled' : `bundled (${s.bundled.length})`}
               hotkey="m"
               onPress={() => {
-                void update($, view, (cur) => ({ ...cur, upstream: !cur.upstream }));
+                void update($, view, (cur) => ({ ...cur, bundled: !cur.bundled }));
               }}
             />
           )}

@@ -46,11 +46,6 @@
 // reviewed it, so every dispatch was refused once; spawn pins `name`, so there
 // is no `@` handle.
 //
-// Hidden commands (run-pane/hidden-commands.ts): the upstream commands the
-// loop wraps describe as hidden on `command.describe`, so the typeahead and
-// /help leave them out; typed in full, by the Skill tool or read by file they
-// still run.
-//
 // The workbench views (workbench.tsx: sessions.ts, focus.tsx, boards.tsx,
 // band.tsx, commands.tsx) register their matched hooks through
 // registerWorkbench, and the four unmatched events they need, session.start,
@@ -75,14 +70,16 @@ import { addStep, compactTokens, MAIN } from './run-pane/usage';
 import { HOST_CONFIG, parseForgeConfig } from './run-pane/config';
 import type { ForgeConfig } from './run-pane/config';
 import { entryFor, frontmatterOf, overrides, parseRouting, pluginRoleOf } from './run-pane/routing';
+import { parseLock, shippedOf } from './lock.mjs';
 import { resolveRoster } from './roster.mjs';
 import { GENERAL, crewNameOf, displayNameOf, hasCrewName, nameAt, parseCrew, withCrewName } from './run-pane/crew';
 import { begun, diffDirOf, doingOf, elapsedText, ended } from './run-pane/activity';
 import { openDiff } from './commands';
 import { run as runProcess } from './sessions';
 import { parseMark } from './run-pane/mark';
-import { HIDDEN_COMMANDS, hiddenMatcher } from './run-pane/hidden-commands';
 import { parseWorktrees } from './run-pane/worktrees';
+import { UNINSTALL_SCOPES, officialPluginProblems } from './run-pane/official';
+import type { UninstallScope } from './run-pane/official';
 import { projectDir } from './run-pane/project-dir';
 import { frontierOf, readMap } from './run-pane/tracker';
 import { FORGE_COMMAND, registerForge } from './forge';
@@ -200,7 +197,7 @@ async function readConfig($: EngineInterface): Promise<ForgeConfig | undefined> 
 // each problem is toasted the first time it is seen.
 async function sayOnce(
   $: EngineInterface,
-  section: 'routing' | 'roster' | 'crew' | 'mark' | 'worktrees',
+  section: 'routing' | 'roster' | 'crew' | 'mark' | 'worktrees' | 'plugins',
   problems: string[],
 ) {
   const note = problems.length ? problems.join(' · ') : undefined;
@@ -208,6 +205,29 @@ async function sayOnce(
   const unsaid = problems.filter((p) => !reported.has(p));
   unsaid.forEach((p) => reported.add(p));
   if (unsaid.length) $.ui.toast(`forge-sdlc: ${unsaid.join(' · ')}`);
+}
+
+// The skills UPSTREAM.lock ships as forge-sdlc:<name>, so the roster reads a host's old
+// mattpocock-skills:<name> as the new name and says so; none when the lock cannot be read.
+async function shippedSkills($: EngineInterface): Promise<string[]> {
+  const text = await readOrUndefined($, `${$.plugin.root}/UPSTREAM.lock`);
+  return text === undefined ? [] : shippedOf(parseLock(text));
+}
+
+// The official mattpocock-skills plugin still enabled in a scope `claude plugin
+// uninstall` takes: each scope's `enabledPlugins` read alone (the one key the
+// check needs; the merge would not say which scope), a scope that cannot be read
+// saying nothing.
+async function officialStillEnabled($: EngineInterface): Promise<string[]> {
+  const enabled: Partial<Record<UninstallScope, unknown>> = {};
+  for (const source of UNINSTALL_SCOPES) {
+    try {
+      enabled[source] = await $.settings.read({ key: 'enabledPlugins', source });
+    } catch {
+      /* unreadable: nothing to say for this scope */
+    }
+  }
+  return officialPluginProblems(enabled);
 }
 
 // The host config's routing and roster, read fresh at each refresh and spawn:
@@ -219,7 +239,7 @@ async function sayOnce(
 // offered anything, so none is reported yet.
 async function readRouting($: EngineInterface, config: ForgeConfig | undefined, atSpawn: boolean) {
   const table = parseRouting(config);
-  const roster = resolveRoster(await readOrUndefined($, ROSTER_FILE), config);
+  const roster = resolveRoster(await readOrUndefined($, ROSTER_FILE), config, { shipped: await shippedSkills($) });
   if (atSpawn) swapsChecked = true;
   const unoffered = swapsChecked
     ? Object.entries(roster.roles)
@@ -375,6 +395,7 @@ async function tick($: EngineInterface): Promise<void> {
   const mark = parseMark(config);
   await sayOnce($, 'mark', mark.problems);
   await sayOnce($, 'worktrees', parseWorktrees(config).problems);
+  await sayOnce($, 'plugins', await officialStillEnabled($));
   await readRouting($, config, false);
   const next: RunPaneSnapshot = {
     usage,
@@ -443,12 +464,6 @@ export const register: Register = (on) => {
     await startWorkbench($); // this session's record, the workbench panes' commands and timers
     return started;
   });
-
-  // The upstream commands the loop wraps leave the typeahead and /help, their
-  // description and hint unchanged; typed in full they still run. One matched
-  // hook per command (run-pane/hidden-commands.ts), never an unmatched one.
-  for (const name of HIDDEN_COMMANDS)
-    on('command.describe', hiddenMatcher(name), ($, e, next) => next({ ...e, isHidden: true }));
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e);

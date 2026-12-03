@@ -9,9 +9,11 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pluginRoot = resolve(fileURLToPath(new URL('../plugins/forge-sdlc/', import.meta.url)));
-const { GATES, GROUPS, HIDDEN, LOOP, MOD_COMMANDS, commandGroups, loopProse, newestVersionFirst, parseAgent, parseSkill } =
+const { GATES, GROUPS, HIDDEN, LOOP, LOOP_START, MOD_COMMANDS, bundledGroup, commandGroups, loopProse, parseAgent, parseSkill } =
   await import('../plugins/forge-sdlc/hooks/forge/help.ts');
 const { resolveRoster, resolveWorkflow } = await import('../plugins/forge-sdlc/hooks/roster.mjs');
+const { parseLock, shippedOf } = await import('../plugins/forge-sdlc/hooks/lock.mjs');
+const lock = parseLock(readFileSync(join(pluginRoot, 'UPSTREAM.lock'), 'utf8'));
 const workflowText = readFileSync(join(pluginRoot, 'workflow.yaml'), 'utf8');
 // The plugin's workflow.yaml resolved with a host's forge.yaml (none: the defaults).
 const loopOf = (yaml) => resolveWorkflow(workflowText, resolveRoster(yaml, undefined)).stages;
@@ -34,6 +36,28 @@ test('every name /forge groups or hides is a skill of the plugin, once', () => {
   for (const name of placed)
     assert.ok(skills.includes(name), `hooks/forge/help.ts names ${name}, which has no skills/${name}/SKILL.md`);
   assert.equal(new Set(placed).size, placed.length, 'each skill in one place');
+});
+
+test("the shipped skills sit in a commands-tab group of their own: one group holds the lock's shipped names and nothing else", () => {
+  const shipped = shippedOf(lock).sort();
+  assert.ok(shipped.length > 0, 'the lock lists shipped skills');
+  const own = GROUPS.filter((g) => g.skills.some((n) => shipped.includes(n)));
+  assert.equal(own.length, 1, 'the shipped skills share one group');
+  assert.deepEqual([...own[0].skills].sort(), shipped, `the ${own[0].title} group holds exactly the lock's shipped skills`);
+});
+
+test('the m view lists the bundled skills in the order given: a shipped one as its forge-sdlc command, a wrapped one marked read by forge', () => {
+  const group = bundledGroup([
+    { name: 'wayfinder', kind: 'wrapped', description: 'Chart the map.', hint: '<idea>' },
+    { name: 'tdd', kind: 'shipped', description: 'Test-driven development.', hint: '[feature]' },
+    { name: 'handoff', kind: 'wrapped', description: 'Compact the conversation.' },
+  ]);
+  assert.equal(group.title, 'Bundled');
+  assert.deepEqual(group.rows, [
+    { command: 'wayfinder', hint: '(read by forge)', description: 'Chart the map.' },
+    { command: '/forge-sdlc:tdd', hint: '[feature]', description: 'Test-driven development.' },
+    { command: 'handoff', hint: '(read by forge)', description: 'Compact the conversation.' },
+  ]);
 });
 
 test("every skill's and agent's frontmatter reads as the panel shows it: a name, a first sentence, a bare hint", () => {
@@ -94,6 +118,7 @@ test('the loop prose says the front door resumes a stopped effort, and that Gate
   assert.match(you('build'), /code owner/);
   assert.match(you('watch'), /agent teams enabled/);
   assert.match(you('setup'), /\/forge-sdlc:init/);
+  assert.doesNotMatch(you('setup'), /mattpocock-skills/, 'setup is forge-sdlc:init alone, no second plugin');
 });
 
 test("one group is flagged for the mod's own commands, and commandGroups puts them there whatever it is titled", () => {
@@ -127,6 +152,10 @@ test('every command the mod registers is a row of MOD_COMMANDS, and every row is
   assert.equal(new Set(rows).size, rows.length, 'each command once');
 });
 
-test('newestVersionFirst orders version directories by number, not by text', () => {
-  assert.deepEqual(newestVersionFirst(['1.9.2', '1.10.0', '0.2.0']), ['1.10.0', '1.9.2', '0.2.0']);
+
+test('the setup prose promises only what the bundled setup writes: the tracker and domain docs, no labels (review vendor-matt-skills-07 r0)', () => {
+  const setup = LOOP_START.find((p) => p.name === 'setup');
+  assert.ok(setup, 'a setup entry in LOOP_START');
+  assert.match(setup.you, /tracker and domain docs/);
+  assert.doesNotMatch(setup.you, /labels/, 'the bundled setup has no triage skill beside it, so its Section B, the labels, never runs');
 });

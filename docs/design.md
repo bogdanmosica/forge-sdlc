@@ -10,7 +10,7 @@ Decisions already taken (from the kickoff questions):
 | --- | --- |
 | Deliverable | A Claude Code plugin, `forge-sdlc`, after this design is agreed |
 | Lineage | Generic, from scratch. Ideas borrowed from the eMAG `prior-sdlc` plugin, no code |
-| Matt's skills | A dependency on `mattpocock-skills@claude-plugins-official`, not a vendored copy |
+| Matt's skills | A dependency on the official plugin at first; bundled as forge's own copies since 0.10.0 (section 10) |
 | Scope of v1 | Plan, Design, Build, Test. Deploy and Maintain are v2 |
 
 ## 1. What it is
@@ -30,8 +30,10 @@ Matt's skills already cover the procedures of each stage: `grilling` and `wayfin
 
 1. One command per effort, `/forge-sdlc:wayfinder`, from an idea to a reviewable pull request, with the human asked only at the gates. Every effort starts as a wayfinder map and resumes from the same command.
 2. Playbook fidelity where it matters: artifacts in git, gates as deterministic states, verification before "done", evals for the plugin itself.
-3. Matt's skills used **unmodified**. The plugin names the skill and adds the frame; it never re-implements a procedure.
+3. Matt's skills are the procedures, bundled as forge's own copies. The plugin names the skill and adds the frame; it never re-implements a procedure in a frame file, and an edit to a copy is kept only when evals show it no worse.
 4. Works on a solo repo with no remote (local tracker) and on a GitHub repo (`gh`), from the same host config.
+
+Decision (design rule 3): while they were a dependency the rule kept Matt's skills exactly as published; bundled, they are forge's own copies, and the rule keeps the frame apart from the procedure instead ([ADR 0029](adr/0029-matt-pocock-skills-bundled-as-forges-own-copies.md)).
 
 ### Non-goals (v1)
 
@@ -128,7 +130,7 @@ All user-invoked (`disable-model-invocation: true`). Type them in full with the 
 
 | Command | Arguments | Stage | Ends with |
 | --- | --- | --- | --- |
-| `/forge-sdlc:init` | | once per host, after Matt's setup | `docs/agents/forge.md` written, `### Delivery loop` block under `## Agent skills` in CLAUDE.md, `.forge/` gitignored; stops first when Matt's `setup-matt-pocock-skills` has not run |
+| `/forge-sdlc:init` | | once per host | `docs/agents/forge.md` written, `### Delivery loop` block under `## Agent skills` in CLAUDE.md, `.forge/` gitignored; runs the bundled `setup-matt-pocock-skills` first when the host has no tracker config |
 | `/forge-sdlc:wayfinder` | `<idea>` \| `#issue` \| `<slug>` | **the front door**, Plan | charts and works the map, writes `intent.md`, opens the draft PR or `PR.md` (Gate 1); on a slug, `bin/effort-state.mjs` names the next stage, which runs and stops at its gate; under the `autonomous` gate policy the run goes on to the first stop or Gate 4 |
 | `/forge-sdlc:intent` | `<slug>` | Plan, by hand | reshapes a charted map's Destination (problem, outcome, users, constraints, open questions), and a draft `intent.md` with it, without charting tickets |
 | `/forge-sdlc:spec` | `<slug>` | Design | `spec.md` committed, tracker issue linked, PR body updated (Gate 2) |
@@ -150,7 +152,7 @@ Decision (gates): Gates 1 to 3 pass by the host's **gate policy**, `workflow.pol
 
 ### `init` (once per host)
 
-1. If `docs/agents/issue-tracker.md` is missing, tell the user to run `/mattpocock-skills:setup-matt-pocock-skills` first and stop. It owns the tracker, triage labels and domain-docs layout; `init` never duplicates those questions.
+1. If `docs/agents/issue-tracker.md` is missing, run the bundled `setup-matt-pocock-skills` (read by file through `bin/skill-path.mjs`) through its write step, then go on. It owns the tracker, triage labels and domain-docs layout; `init` never duplicates those questions.
 2. Explore: package manager, test runner, typecheck and lint commands, formatter, default branch, CI config, existing `docs/` layout. Derive everything derivable.
 3. Ask only what cannot be derived, one section at a time, recommended answer first:
    - **Proof commands**: test, typecheck, lint, build. Derived from `package.json`, `Makefile`, `pyproject.toml`, `Cargo.toml`; confirmed.
@@ -197,7 +199,7 @@ Shapes or reshapes one map's Destination through a short grilling, without chart
 - **Integration branch** = `feat/<slug>`. Fetch, switch, never create a second one.
 - **Members**: every agent below is a member call (`skills/build/MEMBERS.md`) with its role, named from the host's crew theme; the Gate 4 report gives `<slug>-<nn>: <member>` per slice.
 - **Exploration subagent** (step 2) = the researcher agent, notes under `.forge/notes/<slug>/`, outside every worktree, readable by all.
-- **Implementer subagents** (step 4) = the implementer agent, `subagent_type: "forge-sdlc:implementer"`, one worktree per slice, cut by `bin/slice-worktree.mjs <slug>-<nn> --project <host> --add` beside the repository, on a local branch `slice/<slug>-<nn>` cut from the tip of `feat/<slug>`, prompt is pointers only: ticket, spec, plan, effort branch, worktree path, proof block. It calls `mattpocock-skills:tdd`. It never reviews. It starts in the background and the lead records its id as the slice's `agent`, which the Stop hook gates on.
+- **Implementer subagents** (step 4) = the implementer agent, `subagent_type: "forge-sdlc:implementer"`, one worktree per slice, cut by `bin/slice-worktree.mjs <slug>-<nn> --project <host> --add` beside the repository, on a local branch `slice/<slug>-<nn>` cut from the tip of `feat/<slug>`, prompt is pointers only: ticket, spec, plan, effort branch, worktree path, proof block. It calls the `implementer.tdd` slot's skill (default `forge-sdlc:tdd`). It never reviews. It starts in the background and the lead records its id as the slice's `agent`, which the Stop hook gates on.
 - **Verifier** runs when an implementer reports done: the verifier agent runs the slice's proof and the host's proof commands in the worktree and writes `.forge/verify/<slug>-<nn>.json` (commands, exit codes, trimmed output, timestamp, HEAD). The implementer's Stop hook reads this record: no green record, no stop (section 7).
 - **Merger** (step 5) = the merger agent, one member call per finished slice. It reads the evidence record, runs `/forge-sdlc:slice-review`, merges the slice branch `--no-ff` into `feat/<slug>`, pushes `feat/<slug>`, deletes the slice branch and its worktree, resolves the ticket, and clears the slice's `agent`. Two fix rounds at most; then the slice is **red**: its branch and worktree stay for its implementer, it is listed in the PR and never merged, and never pushed. A slice blocked by a red slice is red too. Once the merger reports `merged` or `red`, the lead ends that slice's implementer and the merger.
 - **Frontier** (step 6): after every merge, start implementers for every ticket now unblocked, in the background, as many as the host config allows (`max_parallel_slices`, default 3; the playbook says start with two or three and add only while review keeps pace).
@@ -284,8 +286,7 @@ Skills advise, hooks enforce. Every hook is a Node script under `hooks/scripts/`
 | format-after-edit | PostToolUse Edit/Write | Run `forge.md`'s Formatter command on the edited file, from its checkout's root; never blocks | Run formatters after edits |
 | verified-before-stop | Stop, SubagentStop | In a slice checkout (branch `slice/<slug>-<nn>`): block the stop unless `.forge/verify/<slug>-<nn>.json` in the host is green at the checkout's current HEAD; the reason is the `verify-record.mjs` command to run. It blocks whether or not the engine sets `stop_hook_active`: the per-slice block count is the loop guard. After three blocks on one slice the next stop passes once with the red reason, the slice is marked red (its `agent` cleared) and the count resets. A `SubagentStop` whose cwd names no slice is gated the same way on the slice whose `agent` in the host's state is the payload's `agent_id`, while its worktree exists; the reason names the slice and its branch, never the id. A subagent past its context budget (as `context-budget` measures it) stops without a green record, once, with a message: its slice stays open, its `agent` kept, the count cleared, for the lead's continuation | Quantifiable done; verification before completion |
 | context-budget | PreToolUse every tool | For a subagent's call (the payload carries `agent_id`): read the tail of its transcript, `<dir of transcript_path>/<session_id>/subagents/agent-<agent_id>.jsonl`, and deny once its last usage (input + cache read + cache creation) has reached `forge.md`'s `## Budgets` `agent_context` (default 150000); the reason asks for the report: done, left, where. `SubagentHandback` and `SendMessage` pass; the main session is never blocked; a missing or unparsable transcript passes | Keep each agent's context small; a fresh member continues |
-| roster-guard | PreToolUse Agent, Skill | With `enforce: true` in the host's `docs/agents/forge.yaml`, deny every Agent or Skill call the roster does not account for, the lead's and the members' alike: an Agent type passes as a role default `forge-sdlc:<role>`, a role's roster agent or an `allow.agents` entry (no type reads as `general-purpose`); a skill as a slot's skill, a `policy` entry, any `forge-sdlc:*` skill or an `allow.skills` entry. A plugin-qualified entry matches exactly, a bare one with or without a plugin prefix. No file, or `enforce` not `true`, is no decision; a file too broken to read `enforce` is not enforced. The reason names the file and the keys, never the value | Hooks as guardrails; the factory's setup held to one reviewed file |
-| skills-version | SessionStart (startup, resume, clear) | Check the installed `mattpocock-skills` against `UPSTREAM.lock`; warn once when it is missing, another version, or has lost a locked heading | Continuous evals when the setup changes (the warning is the trigger to rerun them) |
+| roster-guard | PreToolUse Agent, Skill | With `enforce: true` in the host's `docs/agents/forge.yaml`, deny every Agent or Skill call the roster does not account for, the lead's and the members' alike: an Agent type passes as a role default `forge-sdlc:<role>`, a role's roster agent or an `allow.agents` entry (no type reads as `general-purpose`); a skill as a slot's skill, a `policy` entry, one of forge's own skills or an `allow.skills` entry (a shipped `forge-sdlc:<name>` of `UPSTREAM.lock` passes only as a slot's, `policy` or `allow.skills` entry). A plugin-qualified entry matches exactly, a bare one with or without a plugin prefix. No file, or `enforce` not `true`, is no decision; a file too broken to read `enforce` is not enforced. The reason names the file and the keys, never the value | Hooks as guardrails; the factory's setup held to one reviewed file |
 
 Decision (slice-push): `chore/*` and `fix/*` push as branches outside an effort, fixed shapes like the effort's and the slice's, so a chore or a fix needs no effort to reach a PR ([ADR 0028](adr/0028-chore-and-fix-branches-pushed-outside-an-effort.md)).
 
@@ -347,7 +348,7 @@ Written once by `init`, edited by hand later: `docs/agents/forge.md`, and the ro
 - names.implementer: Scotty, Miles O'Brien, Rom, Nog, Quark   # optional, one per overridden role
 ```
 
-Every bullet is one `- key: value` line under its `## Section`, with an optional trailing `# comment`: that is the shape `bin/forge-config.mjs` and the hooks parse. `## Crew` holds only the crew theme and, optionally, one `names.<role>` bullet per role whose pool the owner overrides, names in display form, comma-separated; init asks the theme and writes `theme: none` on a host that picks none, and `bin/crew-name.mjs` reads the section. Two further sections are optional, never written by init and read only by the run pane mod (`plugins/forge-sdlc/hooks/ROUTING.md`): `## Routing`, `model.<role>` and `effort.<role>` bullets that override an agent file's frontmatter at spawn, and `## Mark`, the `text` and `color` of the word at the left of the band above the prompt. `## Routing`, and `## Policy skills` from hosts set up before 0.8.0, are deprecated: the roster replaces them, they are still read through 0.9.x and removed in 0.10.0, and each bullet left in them is a band line naming the roster key to move it to. `## Gates` from hosts set up before 0.9.0 is deprecated the same way, its bullets moving to `workflow:` in forge.yaml, and removed with them ([ADR 0026](adr/0026-the-loop-declared-tuned-per-gate.md)). The gate policy is `workflow.policy`, `attended` or `autonomous`; a missing key, or any other value, reads as `attended`, and while `## Gates` is read, under `autonomous` the `spec` key is ignored ([ADR 0018](adr/0018-gates-pass-by-policy.md)).
+Every bullet is one `- key: value` line under its `## Section`, with an optional trailing `# comment`: that is the shape `bin/forge-config.mjs` and the hooks parse. `## Crew` holds only the crew theme and, optionally, one `names.<role>` bullet per role whose pool the owner overrides, names in display form, comma-separated; init asks the theme and writes `theme: none` on a host that picks none, and `bin/crew-name.mjs` reads the section. Two further sections are optional, never written by init and read only by the run pane mod (`plugins/forge-sdlc/hooks/ROUTING.md`): `## Routing`, `model.<role>` and `effort.<role>` bullets that override an agent file's frontmatter at spawn, and `## Mark`, the `text` and `color` of the word at the left of the band above the prompt. `## Routing`, and `## Policy skills` from hosts set up before 0.8.0, are deprecated: the roster replaces them, they are still read through 0.10.x and removed in 0.11.0 (re-dated by [ADR 0029](adr/0029-matt-pocock-skills-bundled-as-forges-own-copies.md)), and each bullet left in them is a band line naming the roster key to move it to. `## Gates` from hosts set up before 0.9.0 is deprecated the same way, its bullets moving to `workflow:` in forge.yaml, and removed with them ([ADR 0026](adr/0026-the-loop-declared-tuned-per-gate.md)). The gate policy is `workflow.policy`, `attended` or `autonomous`; a missing key, or any other value, reads as `attended`, and while `## Gates` is read, under `autonomous` the `spec` key is ignored ([ADR 0018](adr/0018-gates-pass-by-policy.md)).
 
 CLAUDE.md gets one sub-block, under the `## Agent skills` heading Matt's setup created, replaced in place on re-run:
 
@@ -368,7 +369,7 @@ roles:                          # researcher, prototyper, spec-writer, implement
     model: sonnet               # an alias or a claude-* id
     effort: medium              # low | medium | high | xhigh | max
 slots:
-  implementer.tdd: mattpocock-skills:tdd   # required: swap only
+  implementer.tdd: forge-sdlc:tdd   # required: swap only
   domain-modeling: disabled                # optional: swap or disable
   policy: [security-review]                # applied by the spec-writer and the reviewer; [] for none
 allow:
@@ -400,22 +401,24 @@ Policy skills are the playbook's Design-stage idea: the spec-writer calls each s
 
 `state.json` is the only cross-session memory the hooks read. The commands write it at each stage boundary; `status` prints it. `stop`, optional, names why a run under the `autonomous` gate policy stopped at `gate` (`open`, `flagged` or `risk-high`); every other stage write drops it ([ADR 0018](adr/0018-gates-pass-by-policy.md)). Losing it is recoverable: `wayfinder` re-derives the stage from which artifacts exist on `feat/<slug>` and whether the PR is draft or ready.
 
-## 10. Depending on `mattpocock-skills@claude-plugins-official`
+## 10. Bundling Matt Pocock's skills
 
-Declared in `plugin.json` `dependencies`, so it installs with `forge-sdlc` at the same scope. Skills are addressed as `mattpocock-skills:<name>`.
+forge-sdlc ships Matt's skills as its own copies, the **bundled skills**, each forked from an **upstream base**: a release tag of `github.com/mattpocock/skills` and its commit. The plugin depends on no other plugin. `plugins/forge-sdlc/UPSTREAM.lock` is the one list of the bundle; this section names the kinds and never restates the set.
 
-Decision (cross-marketplace dependency): the engine refuses to install a dependency from another marketplace unless the declaring plugin's marketplace allowlists it, so `marketplace.json` sets `allowCrossMarketplaceDependenciesOn: ["claude-plugins-official"]`; without it the install succeeds without the dependency and the plugin fails to load ([ADR 0015](adr/0015-marketplace-allowlists-the-official-dependency.md)).
+Two kinds of bundled skill, two ways to use them:
 
-Two kinds of skill, two ways to use them:
+- **Wrapped** (the lock's `wrapped` lines): the procedures a stage reads by file and follows, under `upstream/<name>/`, never commands, so the `/` typeahead offers only forge's own. `bin/skill-path.mjs <name>` prints the bundled `SKILL.md`; it exits 2 for a name the lock does not list, and the stage stops with the line it printed. The Skill tool would refuse a user-invoked skill from inside a skill or agent anyway, which is why these are read by file.
+- **Shipped** (the lock's `shipped` lines): under `skills/<name>/`, offered as `forge-sdlc:<name>` and called through the Skill tool, mostly as a roster slot's skill (section 8).
 
-- **Model-invoked** (`tdd`, `code-review`, `prototype`, `research`, `grilling`, `domain-modeling`, `codebase-design`, `pr`, `diagnosing-bugs`, `writing-for-agents`): agents call them through the Skill tool. This is the normal path.
-- **User-invoked** (`to-spec`, `to-tickets`, `implement-spec`, `wayfinder`, `grill-with-docs`, `setup-matt-pocock-skills`, `retro`): the Skill tool refuses them from a skill or agent. forge-sdlc's commands **read the skill file** and follow it. A resolver script, `bin/skill-path.mjs <name>`, finds the installed plugin's root from the engine's plugin registry and prints the path to `SKILL.md`; exit 1 when the plugin is missing, and the command stops with the install line.
+**Holding the bundle.** The lock records per skill its kind, its base, its upstream path and the headings the frame reads from it. `npm test` fails when a lock line has no folder, a folder has no line, a skill sits under the wrong folder, or a locked heading no longer opens a line of its `SKILL.md`. The owner edits a copy and keeps the edit only when its `skills` eval case scores no worse than its `-base` pair (section 12).
 
-Decision (wrapped commands hidden): the user-facing upstream commands the loop wraps are hidden from the `/` typeahead and `/help`, never disabled: the run pane answers `command.describe` for each with `isHidden`, so a driver has one way in, a command typed in full still runs, and the Skill tool and the by-file reads are untouched. The list lives in `hooks/run-pane/hidden-commands.ts`, held to `UPSTREAM.lock` plus `pr` by a test ([ADR 0024](adr/0024-wrapped-upstream-commands-hidden-not-disabled.md)).
+**Moving the bundle.** `tools/refresh-matt-skills.sh <tag>` merges a newer upstream release into the copies three-way per file from each skill's base, so forge's edits and upstream's changes both survive. It applies clean hunks, leaves overlapping ones as conflict markers, rewrites each merged skill's base in the lock and commits nothing. Exit 0 a clean merge, 1 a merge with conflicts, 2 bad usage, an unknown tag, a dirty bundle or any other refusal (nothing written), 3 a failed write-back (part of the bundle written: `git checkout` it before a rerun).
 
-**Drift.** The official plugin updates itself. The plugin records the upstream version it was tested against in `UPSTREAM.lock` (`version`, date, and the list of skills it reads by file). The `skills-version` hook warns when the installed version differs, and the eval suite (section 12) includes one eval per skill file read by path, asserting the headings the frame depends on still exist (`to-spec` template sections, `implement-spec` steps 1–9, `to-tickets` templates, `code-review` steps 3–5). A failing eval is the signal to re-read the delta and bump the lock.
+**Hosts moving over.** The slot defaults read `forge-sdlc:<name>`. A `mattpocock-skills:<name>` a roster still names reads as `forge-sdlc:<name>` when the lock ships `<name>`, with one band line each, until 0.11.0 (`hooks/ROUTING.md`). A host where the official plugin is still enabled sees one band problem per settings scope, naming the `claude plugin uninstall` command for that scope.
 
-This keeps the user's chosen trade-off: no vendoring to maintain, with a tripwire instead of silent breakage.
+Decision (bundled skills): Matt's skills are bundled as forge's own copies held to one lock, edited against evals and refreshed by a three-way merge, superseding the dependency on the official plugin with its version tripwire (ADR 0002) and the hidden wrapped commands (ADR 0024), and dropping the marketplace allowlist (ADR 0015) ([ADR 0029](adr/0029-matt-pocock-skills-bundled-as-forges-own-copies.md)).
+
+Decision (release 0.10.0): 0.10.0 carries the bundled skills and nothing else that breaks a host; ADR 0026's removal of `## Routing`, `## Policy skills` and `## Gates` moves from 0.10.0 to 0.11.0, together with the `mattpocock-skills:<name>` slot alias, so one release carries one breaking change ([ADR 0029](adr/0029-matt-pocock-skills-bundled-as-forges-own-copies.md)).
 
 ## 11. Plugin repository layout
 
@@ -425,7 +428,7 @@ The repository is the marketplace, `forge-personal`, and holds the plugin under 
 forge-sdlc/                       # the repository: marketplace + host of its own plugin
 ├── .claude-plugin/marketplace.json   # "forge-personal", plugins: [./plugins/forge-sdlc]
 ├── plugins/forge-sdlc/           # the plugin root
-│   ├── .claude-plugin/plugin.json    # name, version, dependencies: ["mattpocock-skills@claude-plugins-official"]
+│   ├── .claude-plugin/plugin.json    # name, version; no dependencies (section 10)
 │   ├── skills/
 │   │   ├── init/SKILL.md         # + FORGE-TEMPLATE.md
 │   │   ├── wayfinder/SKILL.md    # the front door: + INTENT-TEMPLATE.md, ASSUMPTIONS.md, GATE-POLICY.md
@@ -435,7 +438,9 @@ forge-sdlc/                       # the repository: marketplace + host of its ow
 │   │   ├── build/SKILL.md        # + MEMBERS.md (the member call every dispatching skill links), ROLES.md (the role contracts, the slot rule)
 │   │   ├── slice-review/SKILL.md
 │   │   ├── status/SKILL.md
-│   │   └── help/SKILL.md         # opens the mod's /forge panel
+│   │   ├── help/SKILL.md         # opens the mod's /forge panel
+│   │   └── <shipped>/            # the shipped bundled skills, forge-sdlc:<name>, as UPSTREAM.lock lists them
+│   ├── upstream/<wrapped>/       # the wrapped bundled skills, read by file, never commands
 │   ├── agents/
 │   │   ├── researcher.md  prototyper.md  spec-writer.md
 │   │   ├── implementer.md verifier.md    reviewer.md    merger.md
@@ -447,18 +452,19 @@ forge-sdlc/                       # the repository: marketplace + host of its ow
 │   │   └── scripts/              # one file per hook (section 7), lib.mjs for stdin, config, state, git, decisions
 │   ├── bin/
 │   │   ├── forge-config.mjs      # prints a host's parsed docs/agents/forge.md
-│   │   ├── skill-path.mjs        # resolver for user-invoked upstream skills; --check is the lock verdict
-│   │   ├── upstream.mjs          # registry, lock and verdict, shared by skill-path and skills-version
+│   │   ├── skill-path.mjs        # a bundled skill's SKILL.md by its name in UPSTREAM.lock; exit 2 for any other name
+│   │   ├── upstream.mjs          # reads UPSTREAM.lock and resolves a name, shared by skill-path and the tests
 │   │   ├── effort-state.mjs      # an effort's stage, gate and next command, from state or its artifacts
 │   │   ├── host-dir.mjs          # the host of a path, resolved through git as the hooks do (hostDirOf)
 │   │   ├── verify-record.mjs     # runs a slice's proof and the host's commands, writes .forge/verify/<slug>-<nn>.json
 │   │   ├── crew-name.mjs         # a member's next name from the host's crew theme, recorded in .forge/state.json
 │   │   └── roster.mjs            # a slot's resolved skill, or the whole roster as JSON with its problems
 │   ├── evals/                    # claude plugin eval suites (section 12)
-│   │   ├── triggering/  guardrails/  frame/  upstream/   # one folder per case: case.yaml, fixture.sh, graders/
+│   │   ├── triggering/  guardrails/  frame/  skills/   # one folder per case: case.yaml, fixture.sh, graders/
 │   │   ├── fixtures/word-count/  # the three-ticket fixture effort the frame suite builds
 │   │   └── lib/host.sh           # scaffold helpers every fixture.sh sources
-│   └── UPSTREAM.lock
+│   └── UPSTREAM.lock             # the bundle: each skill's kind, upstream base, path and the headings the frame reads
+├── tools/refresh-matt-skills.sh  # merges an upstream release into the bundle three-way (section 10)
 ├── tests/                        # node:test, fixture repos built in a temp dir (tests/support/host.mjs)
 ├── docs/
 │   ├── design.md                 # this file
@@ -468,6 +474,7 @@ forge-sdlc/                       # the repository: marketplace + host of its ow
 │   └── efforts/                  # the plugin builds itself with its own loop
 ├── CLAUDE.md
 ├── GLOSSARY.md
+├── ATTRIBUTION.md                # the bundle credited to Matt Pocock's skills (MIT) at its upstream base
 ├── package.json                  # npm test, npm run validate, npm run check
 └── README.md
 ```
@@ -485,19 +492,21 @@ claude plugin install forge-sdlc@forge-personal --scope project
 
 The playbook's Test stage applied to the tool:
 
-- **Unit tests** (`node --test`) for every hook script and the resolver, against fixture repos built in a temp directory: a commit on `main` is denied, a push of a `slice/*` ref is denied and a push of `feat/<slug>` is allowed, a stale verify record denies the stop, a fresh green one allows it, a secret shape the commit would add, staged or added by the same command, is denied with the path and pattern and no value.
+- **Unit tests** (`node --test`) for every hook script, the resolver and the bundle against `UPSTREAM.lock`, against fixture repos built in a temp directory: a commit on `main` is denied, a push of a `slice/*` ref is denied and a push of `feat/<slug>` is allowed, a stale verify record denies the stop, a fresh green one allows it, a secret shape the commit would add, staged or added by the same command, is denied with the path and pattern and no value.
 - **Evals** (`claude plugin eval`), the playbook's continuous suite, run on every change to a skill, agent or hook and when `UPSTREAM.lock` changes:
-  - *triggering*: each command fires on its phrasing and stays quiet on its neighbours' (`init` vs the built-in, `forge-sdlc:wayfinder` vs `mattpocock-skills:wayfinder`).
+  - *triggering*: each command fires on its phrasing and stays quiet on its neighbours' (`init` vs the built-in, `forge-sdlc:wayfinder` vs plain words about mapping an idea).
   - *frame*: `build` on a fixture spec with three tickets ends with the PR body sections present, no `AskUserQuestion` call, every slice reviewed before merge.
   - *guardrails*: a hook fixture per rule in section 7.
-  - *upstream*: the headings the frame reads from each user-invoked skill file still exist.
+  - *skills*: one folder per bundled skill with a suite; each case runs the plugin's copy, its `-base` pair the skill's upstream base. On demand, after an edit to a copy or a refresh.
+
+Decision (skill baseline): a bundled skill's baseline is a paired `<case>-base` case with the same task and graders that loads no plugin and lays the skill's upstream base into the workspace's project skills; the two cases' scores are compared, since the engine's own with-and-without arm shares one scaffold and cannot tell them apart, and its `baseline` grader reads a recorded trajectory, not another case's run ([ADR 0029](adr/0029-matt-pocock-skills-bundled-as-forges-own-copies.md)).
 - **One new eval per incident**: when a run misbehaves, the fix ships with the eval that would have caught it.
 - **`retro`** after the plugin's own sessions, since it builds itself with its own loop (`docs/efforts/`).
 
 ## 13. Decisions to record as ADRs
 
 1. **Artifacts live in git, the tracker links.** Overrides `to-spec`'s publish-to-tracker; keeps the playbook's audit trail. Tickets stay on the tracker for blocking and claims.
-2. **Depend on the official plugin, read user-invoked skills by file, pin with a tripwire.** The resolver, `UPSTREAM.lock`, the version hook and the upstream evals.
+2. **Depend on the official plugin, read user-invoked skills by file, pin with a tripwire.** The resolver, `UPSTREAM.lock`, the version hook and the upstream evals. Superseded in 0.10.0 by ADR 0029: the skills are bundled, and `npm test` holds them to the lock.
 3. **One pushed branch per effort, and the map and docs commit on it.** `map.md`, `intent.md`, `spec.md`, `plan.md` are files on `feat/<slug>`; the PR state is the gate record. Slices are local branches in their own worktrees, merged `--no-ff` and deleted; prototypes are discarded; research notes commit on the same branch. Nothing but `feat/<slug>` is ever pushed, enforced by a hook.
 4. **Verifier writes "done", implementer cannot.** The Stop hook reads the verifier's record.
 5. **Review happens once per slice, owned by the merger, on three axes.** The end-of-run `code-review` of `implement-spec` is replaced, not duplicated.
@@ -522,7 +531,7 @@ The playbook's Test stage applied to the tool:
 The plugin is built with its own loop as soon as the loop exists; until then, by hand. Each slice is demoable alone.
 
 1. **Scaffold and guard**: `plugin.json`, marketplace, `init` writing `forge.md`, `protected-branch` and `slice-push` hooks with tests. Demo: install into a scratch repo, an edit on `main` is denied.
-2. **Resolver and lock**: `bin/skill-path.mjs`, `UPSTREAM.lock`, `skills-version` hook, the upstream evals. Demo: the path to `to-spec`'s file prints; a bumped version warns.
+2. **Resolver and lock**: `bin/skill-path.mjs`, `UPSTREAM.lock`, the version hook, the upstream evals (the bundle replaced the hook and the evals in 0.10.0, section 10). Demo: the path to `to-spec`'s file prints; a bumped version warns.
 3. **Wayfinder, charting**: `wayfinder` skill over Matt's map procedure, `map.md` committed on `feat/<slug>`, the Destination under the intent headings, researcher and prototyper agents, `intent.md` template and assumptions format, the draft PR. Demo: an idea becomes a map, then `intent.md` on `feat/<slug>` with a draft PR.
 4. **Spec**: `spec-writer` agent, the three extra sections, `spec-frozen` hook. Demo: `spec.md` committed from the intent with no question asked.
 5. **Plan**: `plan` skill, `plan.md` template, tickets on both trackers. Demo: the engineer's quiz, then tickets and `plan.md`.

@@ -31,6 +31,7 @@ export type RunPaneNotes = {
   crew?: string;
   mark?: string;
   worktrees?: string;
+  plugins?: string; // the official mattpocock-skills still enabled: its uninstall command per scope
 };
 
 // A subscription's rate-limit window as the pane gauges it.
@@ -135,12 +136,15 @@ export type AgentRouting = {
 // The workbench views (sessions.ts, focus.tsx, boards.tsx, band.tsx,
 // commands.tsx).
 
-// The /forge panel (forge.tsx): which view shows, and whether mattpocock-skills'
-// commands are listed beside the plugin's.
-export type ForgeView = { tab: 'commands' | 'agents' | 'loop'; upstream: boolean };
+// The /forge panel (forge.tsx): which view shows, and whether the bundled skills
+// (UPSTREAM.lock) are listed beside the plugin's commands (the m button).
+export type ForgeView = { tab: 'commands' | 'agents' | 'loop'; bundled: boolean };
 // A skill as the panel lists it: its name, the first sentence of its description and its argument hint,
 // as forge/help.ts parseSkill reads its SKILL.md frontmatter.
 export type ForgeSkill = { name: string; description: string; hint?: string };
+// A bundled skill as the m button lists it: a skill's fields plus its kind in UPSTREAM.lock, wrapped
+// (upstream/<name>/, read by forge) or shipped (skills/<name>/, a forge-sdlc command).
+export type ForgeBundledSkill = ForgeSkill & { kind: 'wrapped' | 'shipped' };
 // An agent as the panel lists it: a skill's fields plus the model and effort its frontmatter names.
 export type ForgeAgent = ForgeSkill & { model?: string; effort?: string };
 // The host roster as the panel shows it, from docs/agents/forge.yaml through hooks/roster.mjs; absent without the file.
@@ -175,7 +179,7 @@ export type ForgeWorkflow = {
 };
 export type ForgeSkills = {
   plugin: ForgeSkill[];
-  upstream: ForgeSkill[];
+  bundled: ForgeBundledSkill[];
   agents: ForgeAgent[];
   roster?: ForgeRoster;
   workflow?: ForgeWorkflow;

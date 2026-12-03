@@ -1,0 +1,15 @@
+schema_version: '1.1'
+name: tdd-count-lines
+description: 'forge-sdlc:tdd builds one behaviour test-first on the fixture host: the bundled tdd''s arm, paired with tdd-count-lines-base'
+tags: [skills, tdd]
+plugins: ['../../../..']
+runs: 3
+expected_outcome: 'A countLines test in tests/count.test.mjs run red before src/count.mjs exports countLines, then green; no question asked'
+context:
+  scaffold_script: fixture.sh
+execution:
+  model: claude-sonnet-5-5
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
+  prompt: '/forge-sdlc:tdd Add countLines(text) to src/count.mjs: the number of lines in text, an empty text being 0 lines and a trailing newline ending a line rather than starting one. The seam is agreed: the exported functions of src/count.mjs, tested in tests/count.test.mjs with node --test. Do not ask; work it test-first.'

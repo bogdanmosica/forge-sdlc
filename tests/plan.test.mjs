@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { installedUpstream, readLock, skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
+import { readLock, skillFile } from '../plugins/forge-sdlc/bin/upstream.mjs';
 import { stepOf } from './support/skill.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,7 +36,7 @@ test('the precondition: spec.md committed, the spec gate passed, status accepted
 test('to-tickets is resolved by file through skill-path.mjs and every locked step is named, never pasted', () => {
   assert.match(skill, /skill-path\.mjs" to-tickets/);
   assert.match(skill, /mattpocock-skills:to-tickets|to-tickets/);
-  for (const heading of readLock().skills['to-tickets']) {
+  for (const heading of readLock().skills['to-tickets'].headings) {
     const title = heading.replace(/^#+\s*\d+\.\s*/, '').replace(/ to the configured tracker$/, '');
     assert.ok(skill.includes(title), `names the to-tickets step "${title}"`);
   }
@@ -52,10 +52,9 @@ test('to-tickets is resolved by file through skill-path.mjs and every locked ste
   }
 });
 
-test('no line of the upstream to-tickets file is copied into the skill', (t) => {
-  const upstream = installedUpstream({ env: process.env, projectDir: repo });
-  const file = upstream && skillFile(upstream.root, 'to-tickets');
-  if (!file) return t.skip('set MATTPOCOCK_SKILLS_ROOT to the pocock-skills root to compare against the upstream file');
+test('no line of the bundled to-tickets file is copied into the skill', () => {
+  const file = skillFile('to-tickets');
+  assert.ok(file, 'the bundle wraps to-tickets');
   const lines = readFileSync(file, 'utf8')
     .split('\n')
     .map((l) => l.trim())

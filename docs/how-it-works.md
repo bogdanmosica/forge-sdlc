@@ -181,15 +181,11 @@ flowchart LR
     subgraph StopEv["Stop / SubagentStop"]
         vbs["verified-before-stop<br/>green record at HEAD or blocked"]
     end
-    subgraph Start["SessionStart"]
-        sv["skills-version<br/>mattpocock-skills vs UPSTREAM.lock"]
-    end
 
     ew(["Edit · Write"]) --> pb & sf & tf
     ew --> fmt
     bash(["Bash"]) --> pb & sp & sd
     stopev(["agent stops"]) --> vbs
-    sess(["startup · resume · clear"]) --> sv
 ```
 
 ## 6. Commands at a glance

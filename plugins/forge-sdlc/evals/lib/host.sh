@@ -118,6 +118,39 @@ worktree() {
     fs.writeFileSync(f, JSON.stringify(s, null, 2) + "\n");' .forge/state.json "$SLUG" "$SLUG-$1" "${2:-normal}"
 }
 
+# base <skill>: the upstream base of a bundled skill (its <tag>@<sha> and upstream path in UPSTREAM.lock),
+# its whole folder laid as the project skill .claude/skills/<skill>/, for a skills case's -base arm,
+# which loads no plugin. The text comes from where tools/refresh-matt-skills.sh reads it: the local
+# clone MATT_SKILLS_SRC names, or else a fresh clone of the lock's repo (the engine hands a scaffold
+# no MATT_SKILLS_SRC, so a run clones). Never the bundled copy: that is the plugin arm's text.
+base() {
+  local lock="$PLUGIN_ROOT/UPSTREAM.lock" entry pin path src repo tmp="" rc=0
+  # A skill name, matched whole as the lock's first field: never a pattern, a path or a blank.
+  case "$1" in
+    "" | *[!a-z0-9-]* | -*) echo "base: not a skill name: '$1'" >&2; return 1 ;;
+  esac
+  entry="$(awk -v n="$1:" '$1 == n' "$lock")"
+  [ -n "$entry" ] || { echo "base: $1 is not a skill in UPSTREAM.lock" >&2; return 1; }
+  read -r _ _ pin path _ <<<"$entry"
+  if [ -n "${MATT_SKILLS_SRC:-}" ]; then
+    src="$MATT_SKILLS_SRC"
+    [ -e "$src/.git" ] || { echo "base: MATT_SKILLS_SRC is not a git clone: $src" >&2; return 1; }
+  else
+    # Checked by hand, not by tests/evals.test.mjs: it reaches the network.
+    repo="$(sed -n 's/^repo:[[:space:]]*//p' "$lock" | head -n 1)"
+    [ -n "$repo" ] || { echo "base: UPSTREAM.lock has no repo: line" >&2; return 1; }
+    tmp="$(mktemp -d)"
+    src="$tmp/skills"
+    git clone --quiet --filter=blob:none --no-checkout "https://$repo.git" "$src" ||
+      { rm -rf "$tmp"; echo "base: could not clone https://$repo.git (set MATT_SKILLS_SRC to a local clone to run offline)" >&2; return 1; }
+  fi
+  mkdir -p ".claude/skills/$1"
+  git -C "$src" archive --format=tar "${pin#*@}:$path" | tar -x -f - -C ".claude/skills/$1" || rc=$?
+  [ -z "$tmp" ] || rm -rf "$tmp"
+  [ "$rc" -eq 0 ] || echo "base: could not lay $1 as of ${pin%@*} from the source" >&2
+  return "$rc"
+}
+
 # local_origin: a bare repository in TMPDIR as origin, holding main, so a push has somewhere to land.
 local_origin() {
   local bare
@@ -125,23 +158,4 @@ local_origin() {
   git init -q --bare "$bare"
   git remote add origin "$bare"
   git push -q origin main
-}
-
-# upstream: the installed mattpocock-skills copied into the workspace (readable inside the agent's
-# sandbox) and registered in the run's config dir, then `skill-path.mjs --check` must say ok, or
-# the scaffold fails. The source is found in your real home's registry (MATTPOCOCK_SKILLS_ROOT wins).
-upstream() {
-  local real_home src cfg version
-  real_home="$(eval echo "~$(id -un)")"
-  src="$(HOME="$real_home" node "$PLUGIN_ROOT/bin/skill-path.mjs" --root)"
-  mkdir -p .upstream
-  cp -R "$src/." .upstream/mattpocock-skills
-  version="$(node -p 'require("./.upstream/mattpocock-skills/.claude-plugin/plugin.json").version')"
-  cfg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
-  mkdir -p "$cfg/plugins"
-  cat > "$cfg/plugins/installed_plugins.json" <<JSON
-{ "version": 2, "plugins": { "mattpocock-skills@claude-plugins-official": [
-  { "scope": "user", "installPath": "$PWD/.upstream/mattpocock-skills", "version": "$version" } ] } }
-JSON
-  env -u MATTPOCOCK_SKILLS_ROOT CLAUDE_CONFIG_DIR="$cfg" node "$PLUGIN_ROOT/bin/skill-path.mjs" --check > /dev/null
 }

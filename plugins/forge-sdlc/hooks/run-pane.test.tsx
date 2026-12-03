@@ -4,7 +4,7 @@
 // and reads the drawing back by key. The world beneath the mod is
 // run-pane.fixture.tsx, shared with the history, crew, routing and band tests.
 import { test, expect, mock } from 'claude-code/testing';
-import { PANE, SURFACES, agentRows, band, pane, runPane, seat, start, step, textsUnder } from './run-pane.fixture';
+import { PANE, SURFACES, agentRows, band, bandProps, pane, runPane, seat, start, step, textsUnder } from './run-pane.fixture';
 
 test('the gauge row shows context, cost and running agents on terminal and desktop', async ($, on) => {
   const clock = mock.clock(on);
@@ -174,7 +174,7 @@ test('the band above the prompt draws the figures in colour, and the plugin keep
     plugin: 'forge-sdlc',
     surface: 'terminal',
     component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 155, scroll: { offset: 0, bodyRows: 9 }, view: {} },
+    props: bandProps(),
   });
   const tree = await ui.drawn();
   const drawn = JSON.stringify(tree);

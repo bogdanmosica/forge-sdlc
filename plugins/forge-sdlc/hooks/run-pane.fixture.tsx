@@ -3,7 +3,7 @@
 // answered from memory, and readers of the drawn tree.
 import { mock } from 'claude-code/testing';
 import type { Engine } from 'claude-code/testing';
-import type { AgentInfo, On, RenderElement } from 'claude-code';
+import type { AgentInfo, On, RenderElement, SettingsSource } from 'claude-code';
 
 export const PANE = 'run-pane';
 export const SURFACES = ['terminal', 'desktop'] as const;
@@ -57,7 +57,27 @@ export type Seat = {
   runs: { argv: string[]; cwd?: string }[]; // every process the mod ran, in order
   hostDir: string; // what `node <plugin root>/bin/host-dir.mjs` prints; '' exits 2, as outside a repository
   reads: string[]; // every path the mod read, as it asked for it
+  settings: Partial<Record<SettingsSource, Record<string, unknown> | Error>>; // each settings source's file, as $.settings.read answers it; an Error is thrown, as a denied or unreadable source
 };
+
+// The bundled `handoff` skill as the plugin ships it (upstream/handoff/SKILL.md, from v1.3.1).
+export const BUNDLED_HANDOFF = `---
+name: handoff
+description: Compact the current conversation into a handoff document for another agent to pick up.
+argument-hint: "What will the next session be used for?"
+disable-model-invocation: true
+---
+
+Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to the temporary directory of the user's OS - not the current workspace.
+
+Include a "suggested skills" section in the document, naming which skills the next agent should call the Skill tool for.
+
+Do not duplicate content already captured in other artifacts (specs, plans, ADRs, issues, commits, diffs). Reference them by path or URL instead.
+
+Redact any sensitive information, such as API keys, passwords, or personally identifiable information.
+
+If the user passed arguments, treat them as a description of what the next session will focus on and tailor the doc accordingly.
+`;
 
 // A subscription's windows, reset times counted from the mock clock's epoch start.
 export const RATE_LIMITS = [
@@ -72,6 +92,9 @@ export function virtualFs(on: On, files: Record<string, string>, reads: string[]
   const norm = (p: string) => {
     if (p.endsWith('/prices.json')) return 'prices.json';
     if (p.endsWith('/crew.json')) return 'crew.json';
+    // The plugin's bundled skills, read under `$.plugin.root` too: upstream/<name>/… and the lock.
+    const bundled = /(?:^|\/)(upstream\/.+|UPSTREAM\.lock)$/.exec(p);
+    if (bundled) return bundled[1]!;
     return p.replace(/^.*?(?=(docs\/efforts|docs\/agents|\.scratch|\.forge)(\/|$))/, '').replace(/\/$/, '');
   };
   const children = (dir: string) => {
@@ -122,8 +145,8 @@ export function seat(on: On, overrides: Partial<Seat> = {}): Seat {
     files: {},
     rateLimits: RATE_LIMITS,
     agents: [
-      { id: 'agent-1', description: 'research the auth flow', type: 'researcher', status: 'running' },
-      { id: 'agent-2', description: 'review slice 03', type: 'reviewer', status: 'completed' },
+      { id: 'agent-1', description: 'research the auth flow', type: 'researcher', status: 'running' } as AgentInfo,
+      { id: 'agent-2', description: 'review slice 03', type: 'reviewer', status: 'completed' } as AgentInfo,
     ],
     writeError: '',
     calls: [],
@@ -131,6 +154,7 @@ export function seat(on: On, overrides: Partial<Seat> = {}): Seat {
     runs: [],
     hostDir: '',
     reads: [],
+    settings: {},
     ...overrides,
   };
   mock.env(on, s.env);
@@ -208,6 +232,26 @@ export function seat(on: On, overrides: Partial<Seat> = {}): Seat {
     },
   }));
   on('agent.list', () => ({ value: s.agents }));
+  // The settings files by source; with no source, the engine's merge (an object
+  // merged key by key, a later source winning). A source with no file answers {}.
+  on('settings.read', ($, e) => {
+    if (e.source) {
+      const file = s.settings[e.source];
+      if (file instanceof Error) throw file;
+      return { value: file ?? {} };
+    }
+    const merged: Record<string, unknown> = {};
+    for (const source of ['user', 'project', 'local', 'flag', 'policy'] as const) {
+      const file = s.settings[source];
+      if (file instanceof Error) continue;
+      for (const [key, value] of Object.entries(file ?? {}))
+        merged[key] =
+          value && typeof value === 'object' && !Array.isArray(value)
+            ? { ...(merged[key] as object | undefined), ...value }
+            : value;
+    }
+    return { value: merged };
+  });
   // Git answers only what a test lists in `git`; otherwise no git beneath, so the
   // session's directory is the project (run-pane.tsx projectDir).
   on('process.run', ($, e) => {
@@ -230,7 +274,13 @@ export function seat(on: On, overrides: Partial<Seat> = {}): Seat {
     presets: { 'star-trek': { label: 'Star Trek', names: { implementer: ['Scotty'], general: ['Nog'] } } },
   });
   // One object, the seat's own: a test lays a file after the start by writing to `s.files`.
-  s.files = { ...FIXTURE, 'prices.json': s.prices, 'crew.json': presets, ...s.files };
+  s.files = {
+    ...FIXTURE,
+    'prices.json': s.prices,
+    'crew.json': presets,
+    'upstream/handoff/SKILL.md': BUNDLED_HANDOFF,
+    ...s.files,
+  };
   virtualFs(on, s.files, s.reads);
   return s;
 }
@@ -335,6 +385,7 @@ export async function step($: Engine, on: On, agentId: string | undefined) {
 
 export const bandProps = (overrides: { hasSurvey?: boolean; isWorking?: boolean } = {}) => ({
   hasSurvey: false,
+  isCollapsed: false,
   isWorking: false,
   maxRows: 10,
   bodyColumns: 155,

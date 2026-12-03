@@ -12,7 +12,7 @@ argument-hint: <slug>
 - `docs/efforts/<slug>/spec.md` is committed on `feat/<slug>` (`git log -1 -- docs/efforts/<slug>/spec.md` prints a commit) and the checkout is on `feat/<slug>`.
 - The spec gate passed: the effort in `.forge/state.json` reads `gate: spec`, and the approval is the human typing this command or the policy passing Gate 2 (spec reported a `Gate 2 passed` line); a re-run reads `stage: plan` and starts from the published tickets. When spec.md frontmatter still reads `status: draft`, set `status: accepted`; it commits with the plan in step 5.
 - Anything missing stops with one line naming it and the command that produces it (`/forge-sdlc:spec <slug>`).
-- `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" to-tickets` prints the procedure's file; read it whole. Exit 1 stops with the install line it printed.
+- `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" to-tickets` prints the procedure's file; read it whole. Exit 2 stops with the line it printed.
 
 Done when spec.md is committed, the state reads `gate: spec` or `stage: plan`, and the to-tickets file is read.
 

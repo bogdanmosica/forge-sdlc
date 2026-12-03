@@ -1,6 +1,5 @@
 {
   "enabledPlugins": {
-    "forge-sdlc@forge-personal": true,
-    "mattpocock-skills@claude-plugins-official": true
+    "forge-sdlc@forge-personal": true
   }
 }

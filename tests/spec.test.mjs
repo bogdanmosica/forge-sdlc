@@ -74,7 +74,7 @@ test('SPEC-EXTRAS.md: the three added sections and the contract frontmatter', ()
 });
 
 test('no file of the slice pastes the upstream to-spec template', () => {
-  const headings = readLock().skills['to-spec'];
+  const headings = readLock().skills['to-spec'].headings;
   assert.ok(headings.length > 0);
   for (const [name, text] of [['SKILL.md', skill], ['SPEC-EXTRAS.md', extras], ['spec-writer.md', agent]]) {
     for (const heading of headings) assert.ok(!hasLine(text, heading), `${name} carries ${heading}`);

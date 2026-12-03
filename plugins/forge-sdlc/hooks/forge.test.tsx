@@ -1,6 +1,6 @@
 // The /forge panel through `claude plugin test`: the plugin's commands read
-// from the skills' own SKILL.md files, mattpocock-skills' from the newest
-// release in the install cache, and the loop with where the driver is needed.
+// from the skills' own SKILL.md files, the bundled skills from UPSTREAM.lock
+// under the plugin root, and the loop with where the driver is needed.
 // The test answers the files from a virtual tree and reads the drawing back
 // by key.
 import { test, expect, mock } from 'claude-code/testing';
@@ -15,8 +15,20 @@ const skill = (name: string, description: string, hint?: string) => {
   return `---\nname: ${name}\ndescription: ${description}\n${hintLine}---\n\nBody.\n`;
 };
 
-// The plugin's skills and agents, and mattpocock-skills' releases in the
-// install cache (by category, one folder down), by the path below the cache.
+// The plugin's lock of its bundled skills, as plugins/forge-sdlc/UPSTREAM.lock writes it.
+const LOCK = [
+  '# UPSTREAM.lock: the bundled skills.',
+  '# ghost: shipped v1.3.1@24fe0ef skills/engineering/ghost',
+  'repo: github.com/mattpocock/skills',
+  'wayfinder: wrapped v1.3.1@24fe0ef skills/engineering/wayfinder | ## The Map',
+  'handoff: wrapped v1.3.1@24fe0ef skills/productivity/handoff',
+  'tdd: shipped v1.3.1@24fe0ef skills/engineering/tdd',
+  '',
+].join('\n');
+
+// The plugin's skills, agents and bundle, and a release of mattpocock-skills in
+// the install cache (by category, one folder down) the panel no longer reads,
+// by the path below the plugin's parent folder.
 const FILES: Record<string, string> = {
   'forge-sdlc/skills/wayfinder/SKILL.md': skill(
     'wayfinder',
@@ -32,22 +44,31 @@ const FILES: Record<string, string> = {
   'forge-sdlc/agents/reviewer.md':
     '---\nname: reviewer\ndescription: Reviews one axis of one slice.\nmodel: claude-opus-5-5\neffort: high\n---\n\nBody.\n',
   'forge-sdlc/agents/notes.txt': 'not an agent',
-  'mattpocock-skills/1.3.1/skills/engineering/tdd/SKILL.md': skill('tdd', 'Test-driven development.'),
-  'mattpocock-skills/1.3.1/skills/productivity/grilling/SKILL.md': skill('grilling', 'Grill the user about a plan.'),
-  'mattpocock-skills/1.3.1/skills/productivity/README.md': 'a category note, not a skill',
-  'mattpocock-skills/1.2.0/skills/engineering/only-in-old/SKILL.md': skill('only-in-old', 'Gone in 1.3.1.'),
+  'forge-sdlc/UPSTREAM.lock': LOCK,
+  'forge-sdlc/upstream/wayfinder/SKILL.md': skill('wayfinder', 'Upstream wayfinder charts the map. More.', '"<idea>"'),
+  'forge-sdlc/upstream/handoff/SKILL.md': skill('handoff', 'Compact the conversation into a handoff.'),
+  'forge-sdlc/skills/tdd/SKILL.md': skill('tdd', 'Test-driven development. Red, then green.'),
+  'mattpocock-skills/1.3.1/skills/productivity/grilling/SKILL.md': skill('grilling', 'Only in the install cache.'),
 };
 
-type Seat = { opens: { id: string; focus?: boolean }[]; escapes: (true | undefined)[]; closes: string[] };
+type Seat = {
+  opens: { id: string; focus?: boolean }[];
+  escapes: (true | undefined)[];
+  closes: string[];
+  paths: string[]; // every path the mod listed or read, as it asked for it
+};
 
 function seat(on: On, files: Record<string, string> = FILES): Seat {
-  const s: Seat = { opens: [], escapes: [], closes: [] };
+  const s: Seat = { opens: [], escapes: [], closes: [], paths: [] };
   mock.env(on, { HOME: '/home' });
-  // a path the mod reads, as the key above: the plugin's `forge-sdlc/skills/...`
-  // wherever the kit puts its root, the cache's `mattpocock-skills[/<version>[/skills/...]]`
+  // a path the mod reads, as the key above: the plugin's `forge-sdlc/{skills,agents,upstream}/...`
+  // and `forge-sdlc/UPSTREAM.lock` wherever the kit puts its root, the cache's
+  // `mattpocock-skills[/<version>[/skills/...]]`
   const norm = (p: string) =>
     p
-      .match(/((?:forge-sdlc|mattpocock-skills)(?:\/\d[\w.-]*)?(?:\/(?:skills|agents)(?:\/.*)?)?)$/)?.[1]
+      .match(
+        /((?:forge-sdlc|mattpocock-skills)(?:\/\d[\w.-]*)?(?:\/(?:skills|agents|upstream)(?:\/.*)?|\/UPSTREAM\.lock)?)$/,
+      )?.[1]
       ?.replace(/\/$/, '') ?? p;
   on('session.start', ($, e) => ({ cwd: e.cwd }));
   on('command.register', ($, e) => ({ value: { command: e.name } }));
@@ -62,6 +83,7 @@ function seat(on: On, files: Record<string, string> = FILES): Seat {
   });
   on('ui.status', () => ({ value: undefined }));
   on('fs.list', ($, e) => {
+    s.paths.push(e.path);
     const dir = norm(e.path);
     const names = new Set(
       Object.keys(files)
@@ -72,6 +94,7 @@ function seat(on: On, files: Record<string, string> = FILES): Seat {
     return { value: [...names].map((name) => ({ name, kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false })) };
   });
   on('fs.read', ($, e) => {
+    s.paths.push(e.path);
     const text = files[norm(e.path)];
     if (text === undefined) throw new Error(`ENOENT: ${e.path}`);
     return { value: text };
@@ -110,6 +133,18 @@ async function mount($: Engine, surface: (typeof SURFACES)[number]) {
     props: paneProps(80),
     viewport: { columns: 120, rows: 50, isFullscreen: true },
   });
+}
+
+// A Button's label by its key, undefined when the panel draws no such Button.
+function buttonLabel(tree: unknown, key: string): string | undefined {
+  if (!tree || typeof tree !== 'object') return undefined;
+  const el = tree as { type?: string; props?: { key?: string; label?: string }; children?: unknown[] };
+  if (el.type === 'Button' && el.props?.key === key) return el.props.label;
+  for (const child of el.children ?? []) {
+    const found = buttonLabel(child, key);
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }
 
 const start = ($: Engine) => $.session.start({ cwd: '/host', surface: 'terminal', isInteractive: true });
@@ -153,22 +188,34 @@ test(
 );
 
 test(
-  "the m Button lists mattpocock-skills' commands from the newest cached release, and hides them again",
+  "the m Button lists the lock's bundled skills read through the plugin root, wrapped ones marked read by forge, and hides them again",
   async ($, on) => {
-    seat(on);
+    const s = seat(on);
     await start($);
     await forge($);
     for (const surface of SURFACES) {
       const ui = await mount($, surface);
-      await ui.press({ key: 'upstream' });
-      const upstream = textsUnder(await ui.drawn(), 'group-mattpocock-skills').join('\n');
-      expect(upstream, surface).toMatch(/\/mattpocock-skills:grilling/);
-      expect(upstream, surface).toMatch(/\/mattpocock-skills:tdd/);
-      expect(upstream, surface).not.toMatch(/only-in-old|README/); // 1.3.1 over 1.2.0; a category note is no skill
-      await ui.press({ key: 'upstream' });
-      expect(textsUnder(await ui.drawn(), 'group-mattpocock-skills'), surface).toEqual([]);
+      expect(buttonLabel(await ui.drawn(), 'bundled'), surface).toBe('bundled (3)');
+      await ui.press({ key: 'bundled' });
+      const tree = await ui.drawn();
+      const bundled = textsUnder(tree, 'group-Bundled');
+      expect(bundled, surface).toEqual([
+        'Bundled',
+        'wayfinder (read by forge)', // the wrapped skill's own SKILL.md under upstream/, not forge's wayfinder
+        '  Upstream wayfinder charts the map.',
+        'handoff (read by forge)',
+        '  Compact the conversation into a handoff.',
+        '/forge-sdlc:tdd', // the shipped skill, a forge-sdlc command
+        '  Test-driven development.',
+      ]); // the lock's order; a commented-out lock line and a plugin skill outside the lock are not listed
+      expect(buttonLabel(tree, 'bundled'), surface).toBe('hide bundled');
+      await ui.press({ key: 'bundled' });
+      expect(textsUnder(await ui.drawn(), 'group-Bundled'), surface).toEqual([]);
       await ui.unmount();
     }
+    // the plugin's own files only: nothing under another plugin's install cache
+    expect(s.paths.filter((p) => /mattpocock-skills|claude-plugins-official|plugins\/cache/.test(p))).toEqual([]);
+    expect(s.paths.some((p) => p.endsWith('forge-sdlc/UPSTREAM.lock'))).toBe(true);
   },
 );
 
@@ -227,7 +274,8 @@ test("a missing skills folder still opens the panel, with the mod's own commands
   const tree = await ui.drawn();
   expect(textsUnder(tree, 'group-Tools').join('\n')).toMatch(/\/forge-pane/);
   expect(textsUnder(tree, 'commands').join('\n')).toMatch(/no skills found/);
-  expect(textsUnder(tree, 'actions').join('\n')).not.toMatch(/mattpocock-skills/); // no release found: no m Button
+  expect(buttonLabel(tree, 'bundled')).toBeUndefined(); // no lock: no m Button
+  expect(buttonLabel(tree, 'close')).toBe('close'); // while the others still draw
   await ui.unmount();
 });
 
