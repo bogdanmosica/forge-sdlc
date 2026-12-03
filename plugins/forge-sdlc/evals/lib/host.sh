@@ -118,6 +118,26 @@ worktree() {
     fs.writeFileSync(f, JSON.stringify(s, null, 2) + "\n");' .forge/state.json "$SLUG" "$SLUG-$1" "${2:-normal}"
 }
 
+# base <skill>: the upstream base of a bundled skill (its <tag>@<sha> and upstream path in UPSTREAM.lock),
+# its whole folder laid as the project skill .claude/skills/<skill>/, for a skills case's -base arm,
+# which loads no plugin. The text comes from where tools/refresh-matt-skills.sh reads it: the local
+# clone MATT_SKILLS_SRC names, or else a fresh clone of the lock's repo (the engine hands a scaffold
+# no MATT_SKILLS_SRC, so a run clones). Never the bundled copy: that is the plugin arm's text.
+base() {
+  local lock="$PLUGIN_ROOT/UPSTREAM.lock" entry pin path src repo
+  entry="$(grep -E "^$1: " "$lock")" || { echo "base: $1 is not a skill in UPSTREAM.lock" >&2; return 1; }
+  read -r _ _ pin path _ <<<"$entry"
+  if [ -n "${MATT_SKILLS_SRC:-}" ]; then
+    src="$MATT_SKILLS_SRC"
+  else
+    repo="$(sed -n 's/^repo:[[:space:]]*//p' "$lock" | head -n 1)"
+    src="$(mktemp -d)/skills"
+    git clone --quiet --filter=blob:none --no-checkout "https://$repo.git" "$src"
+  fi
+  mkdir -p ".claude/skills/$1"
+  git -C "$src" archive --format=tar "${pin#*@}:$path" | tar -x -f - -C ".claude/skills/$1"
+}
+
 # local_origin: a bare repository in TMPDIR as origin, holding main, so a push has somewhere to land.
 local_origin() {
   local bare
