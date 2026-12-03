@@ -36,13 +36,13 @@ test('the defaults: stages in order, roles with their frontmatter models, slots 
       { role: 'prototyper', agent: 'forge-sdlc:prototyper', model: 'sonnet', swapped: false },
     ],
     slots: [
-      { slot: 'grilling', skill: 'mattpocock-skills:grilling' },
-      { slot: 'prototyper.prototype', skill: 'mattpocock-skills:prototype' },
-      { slot: 'domain-modeling', skill: 'mattpocock-skills:domain-modeling' },
+      { slot: 'grilling', skill: 'forge-sdlc:grilling' },
+      { slot: 'prototyper.prototype', skill: 'forge-sdlc:prototype' },
+      { slot: 'domain-modeling', skill: 'forge-sdlc:domain-modeling' },
     ],
   });
   assert.deepEqual(s.spec.slots, [
-    { slot: 'spec-writer.codebase-design', skill: 'mattpocock-skills:codebase-design' },
+    { slot: 'spec-writer.codebase-design', skill: 'forge-sdlc:codebase-design' },
     { slot: 'policy', skill: 'none' },
   ]);
   assert.deepEqual(s.intent.gate, { key: 'intent', n: 1, artifact: 'intent.md', stops: ['open', 'risk-high', 'attended'], mode: 'attended', source: 'default' });
