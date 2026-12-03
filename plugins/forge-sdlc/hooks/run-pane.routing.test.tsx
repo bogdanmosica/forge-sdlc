@@ -51,7 +51,7 @@ function seat(on: On, config: string | undefined): Seat {
   on('agent.spawn', ($, e) => {
     s.spawns.push(e);
     const id = `agent-${s.spawns.length}`;
-    s.agents.push({ id, description: e.description, type: e.subagentType, status: 'running' });
+    s.agents.push({ id, description: e.description, type: e.subagentType, status: 'running' } as AgentInfo);
     return { model: e.model ?? FRONTMATTER[e.subagentType]?.model ?? e.parentModel, agentId: id };
   });
   // eslint-disable-next-line require-yield -- a turn.step hook must be an async generator (StreamHookBody); this stand-in answers whole, with no chunks
