@@ -185,7 +185,8 @@ flowchart LR
     ew(["Edit · Write"]) --> pb & sf & tf
     ew --> fmt
     bash(["Bash"]) --> pb & sp & sd
-    stopev(["agent stops"]) --> vbs```
+    stopev(["agent stops"]) --> vbs
+```
 
 ## 6. Commands at a glance
 
