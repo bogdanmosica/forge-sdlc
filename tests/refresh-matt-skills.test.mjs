@@ -204,11 +204,11 @@ test('a file added upstream is added; removed and unedited is removed; removed b
   assert.match(r.stdout, /^kept: plugins\/forge-sdlc\/upstream\/alpha\/kept\.md \(removed upstream, edited by forge\)$/m);
 });
 
-/** Rewrite the lock's beta line to `entry` (`null` drops it) or append `extra` lines, and commit. */
+/** Rewrite the lock's second entry, beta's at first, to `entry` (`null` drops it) or append `extra` lines, and commit. */
 const relock = (f, { entry, extra = [] }) => {
   const lock = read(f, 'UPSTREAM.lock')
     .split('\n')
-    .flatMap((l) => (entry !== undefined && l.startsWith('beta: ') ? (entry === null ? [] : [entry]) : [l]))
+    .flatMap((l) => (entry !== undefined && l !== '' && !/^(#|repo:|alpha: )/.test(l) ? (entry === null ? [] : [entry]) : [l]))
     .filter((l, i, all) => l !== '' || i < all.length - 1);
   put(f.plugin, { 'UPSTREAM.lock': [...lock, ...extra, ''].join('\n') });
   commit(f.repo, 'relock');
