@@ -12,7 +12,7 @@ argument-hint: "<idea> | #issue | <slug>"
 - A slug: `node "${CLAUDE_PLUGIN_ROOT}/bin/effort-state.mjs" . <slug>` exits 0 for an existing effort: go to [Resume](#resume). Exit 1 means no such effort: the words are an idea.
 - `#123`: fetch the issue as `docs/agents/issue-tracker.md` says; its title and body are the idea. Words: they are the idea.
 - `node "${CLAUDE_PLUGIN_ROOT}/bin/forge-config.mjs"` prints the host config; exit 1 stops with its line (run `/forge-sdlc:init`). Keep the default branch and the `risk.high` globs.
-- `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" wayfinder` prints the procedure's file; read it whole. Exit 1 stops with the install line it printed.
+- `node "${CLAUDE_PLUGIN_ROOT}/bin/skill-path.mjs" wayfinder` prints the procedure's file; read it whole. Exit 2 stops with the line it printed.
 
 Done when the idea is in hand, the config printed and the upstream file read.
 
