@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { hostDirOf, hostInCheckout, sliceWorktreeDir, writeState } from '../plugins/forge-sdlc/hooks/scripts/lib.mjs';
-import { decisionOf, edit, hook, host, reasonOf } from './support/host.mjs';
+import { decisionOf, edit, gitTrace, hook, host, reasonOf } from './support/host.mjs';
 
 const HOST_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'forge-sdlc', 'bin', 'host-dir.mjs');
 const hostDirCli = (args, cwd) => spawnSync(process.execPath, [HOST_DIR, ...args], { cwd, encoding: 'utf8' });
@@ -82,6 +82,19 @@ test('hostDirOf: a single-repo host from an outside worktree, root and deep', ()
   writeState(dir, state());
   assert.equal(hostDirOf(worktree, 'unused'), realpathSync(dir));
   assert.equal(hostDirOf(path.join(worktree, 'src', 'deep'), 'unused'), realpathSync(dir));
+});
+
+test('a folder\'s checkouts take one git process, read once per folder', () => {
+  const { dir } = host();
+  const trace = gitTrace();
+  process.env.GIT_TRACE2_EVENT = trace.file;
+  try {
+    for (let i = 0; i < 3; i++) assert.equal(hostInCheckout(dir, dir), realpathSync(dir));
+    assert.equal(hostDirOf(dir, 'unused'), realpathSync(dir));
+  } finally {
+    delete process.env.GIT_TRACE2_EVENT;
+  }
+  assert.equal(trace.starts(), 1);
 });
 
 test('hostInCheckout: the host as checked out in an outside worktree', () => {
